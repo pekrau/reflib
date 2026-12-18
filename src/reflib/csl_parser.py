@@ -10,6 +10,6 @@ class CslParser(Container):
     The references are added to the current.
     """
 
-    def parse(self, text, validate=True):
+    def parse(self, text):
         for entry in json.loads(text):
-            self.add(entry, validate=validate)
+            self.add(entry)

@@ -9,7 +9,7 @@ class RisParser(Container):
     The references are added to the current.
     """
 
-    def parse(self, text, validate=True):
+    def parse(self, text):
         entry = {}
         key = None
         for line in text.split("\n"):
@@ -17,7 +17,7 @@ class RisParser(Container):
                 continue
             key = line[:2].strip() or key
             if key == "ER":
-                self.add(self.convert_entry(entry), validate=True)
+                self.add(self.convert_entry(entry))
                 entry = {}
             else:
                 entry.setdefault(key, []).append(line[6:].strip())

@@ -11,7 +11,7 @@ from . import utils
 
 
 class Container:
-    "Container of references."
+    "Container of references. The reference id's are converted to lowercase."
 
     def __init__(self, styling: BaseStyling | None = None):
         self._references = {}  # Key: id (str); value: reference (dict)
@@ -38,10 +38,8 @@ class Container:
         "Return the reference with the given id, or the default."
         return self._references.get(id, default)
 
-    def add(self, reference, validate=True):
+    def add(self, reference):
         "Add the reference, which must be in CSL JSON format."
-        if validate:
-            jsonschema.validate(instance=[reference], schema=csl_json_schema.schema)
         id = reference["id"].casefold()
         if id in self._references:
             raise KeyError(f"reference '{id}' already in references")
@@ -63,7 +61,23 @@ class Container:
         with open(filepath, "w") as outfile:
             json.dump(list(self), outfile, ensure_ascii=False, indent=indent)
 
-    def modify(self, patches, validate=True):
+    def validate(self):
+        """Validate the current references against in CSL JSON schema.
+        Raises ValueError if any problem.
+        """
+        for reference in self:
+            self.validate_reference(reference)
+
+    def validate_reference(self, reference):
+        """Validate the reference against the CSL JSON schema.
+        Raises ValueError if any problem.
+        """
+        try:
+            jsonschema.validate(instance=[reference], schema=csl_json_schema.schema)
+        except jsonschema.exceptions.ValidationError as error:
+            raise ValueError(f"Error in '{reference.get('id')}': {str(error)}")
+
+    def modify(self, patches):
         """Modify the references by applying patches in JSON Patch format.
         `patches` is a dictionary with the `id` of a reference as key,
         and the JSON Patch to apply to the reference as a value.
@@ -76,8 +90,6 @@ class Container:
             except KeyError:
                 raise KeyError(f"no such reference '{id}' in references")
             patched = jsonpatch.JsonPatch(patch).apply(reference)
-            if validate:
-                jsonschema.validate(instance=[patched], schema=csl_json_schema.schema)
             patched_id = patched["id"].casefold()
             if patched_id != id:
                 if patched_id in self._references:

@@ -456,9 +456,7 @@ DataTable {margin: 0 0 3 0; }
         self.validate = validate
         # XXX Tried this in async to show loading, but couldn't get it to work.
         self.library = Library(DefaultStyling())
-        for ext in ["bib", "ris", "csl"]:
-            for filepath in self.refdir.glob(f"*.{ext}"):
-                self.library.read(filepath, patches=True, validate=validate)
+        self.library.read_directory(self.refdir)
 
     def compose(self):
         yield Header()

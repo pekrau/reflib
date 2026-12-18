@@ -22,9 +22,24 @@ class Library(Container):
         super().__init__(styling=styling)
         self._sources = {}  # Map from reference id to filepath.
 
-    def read(self, filepath, format=None, patches=False, validate=True):
+    def read_directory(self, dirpath, patches=True):
+        """Read the references files in the given directory.
+        The format of each file is determined by its extension:
+        - `.bib`: BibText
+        - `.ris`: RIS
+        - `.csl`: CSL JSON
+        For each file, also reads and applies the corresponding patches
+        file having the extension `.patches`, if it exists.
+        """
+        dirpath = pathlib.Path(dirpath)
+        if not dirpath.exists() or not dirpath.is_dir():
+            raise IOError(f"no such directory '{dirpath}'")
+        for ext in ["bib", "ris", "csl"]:
+            for filepath in dirpath.glob(f"*.{ext}"):
+                self.read_file(filepath, patches=patches)
+
+    def read_file(self, filepath, format=None, patches=False):
         """Read the references file, adding to the current references.
-        Return the set of id's for the read references.
         - The `format` is determined from the filepath extension, unless
           it is explicitly given. The current formats are: 'bibtex', 'ris', 'csl'.
         - If `patches` is True, then load a patches file corresponding to the name
@@ -47,18 +62,16 @@ class Library(Container):
             patches = json.loads(pathlib.Path(patches.read_text()))
         else:
             patches = None
-        return self.read_text(
+        self.read_text(
             filepath.read_text(),
             format=format,
             source=filepath,
             patches=patches,
-            validate=validate,
         )
 
-    def read_text(self, text, format, source=None, patches=None, validate=True):
+    def read_text(self, text, format, source=None, patches=None):
         """Read the bibliography text, adding to the current references.
         The currently allowed formats are: 'bibtex', 'ris', 'csl'.
-        Return the set of id's for the read references.
         """
         match format:
             case "bibtex" | "bib" | "BibTex":
@@ -69,22 +82,25 @@ class Library(Container):
                 parser = CslParser()
             case _:
                 raise ValueError(f"unknown format '{format}'")
-        parser.parse(text, validate=validate)
+        parser.parse(text)
         if patches:
-            parser.modify(patches, validate=validate)
-        result = set()
+            parser.modify(patches)
         for reference in parser:
-            # Validation already done above, if specified.
-            self.add(reference, validate=False)
+            self.add(reference)
             self._sources[reference["id"]] = source
-            result.add(reference["id"])
-        return result
 
     def get_source(self, id_or_reference):
         "Return the source file for the given reference or its id."
         if isinstance(id_or_reference, dict):
             id_or_reference = id_or_reference["id"]
         return self._sources[id_or_reference]
+
+    def get_sources(self):
+        "Get the mapping of source files to set of reference identifiers."
+        result = {}
+        for id, filepath in self._sources.items():
+            result.setdefault(filepath, set()).add(id)
+        return result
 
 
 if __name__ == "__main__":

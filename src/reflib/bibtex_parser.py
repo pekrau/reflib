@@ -29,7 +29,7 @@ class BibtexParser(Container):
     The references are added to the current.
     """
 
-    def parse(self, text, validate=True):
+    def parse(self, text):
         layers = [
             bpm.NormalizeFieldKeys(),  # Normalize field keys to lowercase.
             bpm.MonthIntMiddleware(),  # Replace month values with month numbers.
@@ -38,7 +38,7 @@ class BibtexParser(Container):
         ]
         self.library = bp.parse_string(text, append_middleware=layers)
         for entry in self.library.entries:
-            self.add(self.convert_entry(entry), validate=validate)
+            self.add(self.convert_entry(entry))
 
     def convert_entry(self, entry):
         "Convert a BibTex entry into a CSL JSON reference."
