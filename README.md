@@ -22,6 +22,8 @@ documentation until some stability has been reached.
 
 This code has been lovingly hand-crafted. No AI tools were used in its development.
 
+This package was formerly called `referenceshandler`.
+
 Written in Python https://www.python.org/ using:
 
 - BibTexParser https://bibtexparser.readthedocs.io/en/main/
