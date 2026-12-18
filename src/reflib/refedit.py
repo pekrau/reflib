@@ -435,6 +435,7 @@ class Browser(App):
 
     CSS = """
 Button { margin: 0 2; }
+DataTable {margin: 0 0 3 0; }
 #actions {
     height: 3;
     layout: grid;
