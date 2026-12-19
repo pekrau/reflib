@@ -79,7 +79,9 @@ IDENTIFIER_FIELDS = [
     "PMCID",
 ]
 NOTE_FIELD = "custom/reflib_note"
-TEXT_FIELDS = ["abstract",]
+TEXT_FIELDS = [
+    "abstract",
+]
 GENERAL_FIELDS = ["language", "keyword", "abstract", "note", "medium"]
 
 
@@ -134,10 +136,14 @@ Markdown { border: solid green; }
                 node.add_leaf(", ".join(parts), f"{person_key}/{pos}")
         if self.reference["type"] == "article-journal":
             for key in JOURNAL_FIELDS:
-                tree.root.add_leaf(f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key)
+                tree.root.add_leaf(
+                    f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key
+                )
         elif self.reference["type"] == "book":
             for key in BOOK_FIELDS:
-                tree.root.add_leaf(f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key)
+                tree.root.add_leaf(
+                    f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key
+                )
         for key in DATE_FIELDS:
             try:
                 field = self.reference[key]
@@ -152,7 +158,9 @@ Markdown { border: solid green; }
                 value = value[:MAX_STRING] + "..."
             tree.root.add_leaf(f"[dim]{key}:[/] {value}", data=key)
         for key in IDENTIFIER_FIELDS:
-            tree.root.add_leaf(f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key)
+            tree.root.add_leaf(
+                f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key
+            )
         yield tree
         value = self.reference.get("custom", {}).get("reflib_note") or ""
         yield Vertical(
@@ -175,7 +183,9 @@ Markdown { border: solid green; }
             event.stop()
             self.dismiss(False)
         elif event.button.id == "note":
-            self.app.push_screen(TextEditor(self.reference, NOTE_FIELD), self.check_changed)
+            self.app.push_screen(
+                TextEditor(self.reference, NOTE_FIELD), self.check_changed
+            )
 
     def save(self):
         patch = jsonpatch.make_patch(self.original_reference, self.reference)
@@ -497,7 +507,10 @@ DataTable {margin: 0 0 3 0; }
                     result.append(reference)
                 elif term in reference.get("keyword", "").casefold():
                     result.append(reference)
-                elif term in reference.get("custom", {}).get("reflib_note", "").casefold():
+                elif (
+                    term
+                    in reference.get("custom", {}).get("reflib_note", "").casefold()
+                ):
                     result.append(reference)
                 elif term in reference.get("abstract", "").casefold():
                     result.append(reference)
@@ -562,9 +575,7 @@ DataTable {margin: 0 0 3 0; }
                     patches[id].extend(patch)
                 except KeyError:
                     patches[id] = patch
-            patchesfilepath.write_text(
-                json.dumps(patches, ensure_ascii=False, indent=2)
-            )
+            patchesfilepath.write_text(utils.json_indent(patches))
         self.load_table()
 
 
@@ -574,11 +585,17 @@ DataTable {margin: 0 0 3 0; }
 @click.option("-V", "--validate", is_flag=True, help="Validate CSL JSON data.")
 @click.argument(
     "dirpath",
-    type=click.Path(exists=True, file_okay=False, dir_okay=True, resolve_path=True, path_type=pathlib.Path),
+    type=click.Path(
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+        resolve_path=True,
+        path_type=pathlib.Path,
+    ),
     help=f"Directory containing references files (BibTex, RIS, CSL JSON).",
 )
 def cli(dirpath, validate):
-     Browser(dirpath, validate).run()
+    Browser(dirpath, validate).run()
 
 
 if __name__ == "__main__":

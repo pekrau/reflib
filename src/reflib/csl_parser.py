@@ -7,6 +7,7 @@ from .container import Container
 
 class CslParser(Container):
     """Parse references from CSL JSON text.
+    CSL JSON is the native format for this package, so not much do to...
     The references are added to the current.
     """
 

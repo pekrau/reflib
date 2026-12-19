@@ -110,7 +110,7 @@ class BaseStyling:
         "Return the `issued` date of the publication in ISO format."
         try:
             parts = reference["issued"]["date-parts"][0]
-        except (KeyError, IndexError):
+        except KeyError, IndexError:
             return ""
         result = []
         if len(parts) >= 1:

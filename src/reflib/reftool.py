@@ -1,10 +1,10 @@
 "Command-line tool to handle references files."
 
 import pathlib
-import time
 
 import click
 
+from . import utils
 from . import __version__
 from .library import Library
 from .styling import DefaultStyling
@@ -13,17 +13,30 @@ from .styling import DefaultStyling
 @click.command
 @click.help_option("--help", "-h")
 @click.version_option(version=__version__)
-@click.option("-V", "--validate", is_flag=True, help="Validate against the CSL JSON schema.")
-@click.option("--no-patches", is_flag=True, help="Do not apply patches files to the data.")
-@click.option("-o", "--outputpath", type=click.Path(resolve_path=True, path_type=pathlib.Path), help="Write out the references to a CSL JSON file.")
+@click.option(
+    "-V", "--validate", is_flag=True, help="Validate against the CSL JSON schema."
+)
+@click.option(
+    "-C", "--check", is_flag=True, help="Check if fields id, title, author have no value."
+)
+@click.option(
+    "--no-patches", is_flag=True, help="Do not apply patches files to the data."
+)
+@click.option(
+    "-o",
+    "--outputpath",
+    type=click.Path(resolve_path=True, path_type=pathlib.Path),
+    help="Write out the references to a CSL JSON file.",
+)
 @click.argument(
     "path",
     type=click.Path(exists=True, resolve_path=True, path_type=pathlib.Path),
-    help=f"Single reference file (BibTex, RIS, CSL JSON), or irectory containing references files.",
+    help=f"Single references file (BibTex, RIS, CSL JSON), or directory containing references files.",
 )
-def cli(path, validate=False, no_patches=False, outputpath=None):
-    total_timer = Timer()
-    library = Library(styling=DefaultStyling())
+def cli(path, validate=False, check=False, no_patches=False, outputpath=None):
+    total_timer = utils.Timer()
+    library = Library()
+    styling = DefaultStyling()
     if path.is_dir():
         library.read_directory(path, patches=not no_patches)
     else:
@@ -39,25 +52,27 @@ def cli(path, validate=False, no_patches=False, outputpath=None):
                 relfilepath = filepath.relative_to(pathlib.Path.cwd())
             except ValueError:
                 relfilepath = filepath
-        click.echo(f"Read {len(ids)} references in '{relfilepath}' in {total_timer}")
+        click.echo(f"Read {len(ids)} references in '{relfilepath}' in {total_timer}.")
     if validate:
-        timer = Timer()
+        timer = utils.Timer()
+        click.echo("Validating...", nl=False)
         library.validate()
-        click.echo(f"Validated in {timer}")
+        click.echo(f" OK in {timer}.")
+    if check:
+        for reference in library:
+            try:
+                if not reference.get("id"):
+                    raise KeyError("missing id")
+                if not reference.get("title"):
+                    raise KeyError("missing title")
+                if not reference.get("author"):
+                    raise KeyError("missing author")
+            except KeyError as error:
+                click.echo(f"{error}: {reference.get('id', '-')} {styling.get_record_text(reference)}")
     if outputpath:
-        timer = Timer()
+        timer = utils.Timer()
         library.write(outputpath)
-        click.echo(f"Wrote '{filepath}' in {timer}")
-
-
-class Timer:
-    "CPU timer."
-
-    def __init__(self):
-        self.start = time.perf_counter()
-
-    def __str__(self):
-        return f"{round(1000 * (time.perf_counter() - self.start))} ms"
+        click.echo(f"Wrote '{filepath}' in {timer}.")
 
 
 if __name__ == "__main__":

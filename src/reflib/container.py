@@ -56,10 +56,10 @@ class Container:
         "Return the sequence of tuples (id, reference), in no particular order."
         return self._references.items()
 
-    def write(self, filepath, indent=2):
+    def write(self, filepath, indent=None):
         "Write the current references to a CSL JSON format file."
         with open(filepath, "w") as outfile:
-            json.dump(list(self), outfile, ensure_ascii=False, indent=indent)
+            outfile.write(utils.json_indent(list(self), indent=indent))
 
     def validate(self):
         """Validate the current references against in CSL JSON schema.

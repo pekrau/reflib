@@ -25,16 +25,16 @@ class Library(Container):
     def read_directory(self, dirpath, patches=True):
         """Read the references files in the given directory.
         The format of each file is determined by its extension:
-        - `.bib`: BibText
+        - `.bib`, `.bibtex`: BibText
         - `.ris`: RIS
-        - `.csl`: CSL JSON
+        - `.csl`, `.csljson`, `.json`: CSL JSON
         For each file, also reads and applies the corresponding patches
         file having the extension `.patches`, if it exists.
         """
         dirpath = pathlib.Path(dirpath)
         if not dirpath.exists() or not dirpath.is_dir():
             raise IOError(f"no such directory '{dirpath}'")
-        for ext in ["bib", "ris", "csl"]:
+        for ext in ["bib", "bibtex", "ris", "csl", "csljson", "json"]:
             for filepath in dirpath.glob(f"*.{ext}"):
                 self.read_file(filepath, patches=patches)
 
@@ -71,14 +71,17 @@ class Library(Container):
 
     def read_text(self, text, format, source=None, patches=None):
         """Read the bibliography text, adding to the current references.
-        The currently allowed formats are: 'bibtex', 'ris', 'csl'.
+        The currently allowed formats are (character case is not significant):
+        - `bib`, `bibtex`: BibTex
+        - `ris`: RIS
+        - `csl`, `.csljson`, `json`: CSL JSON
         """
-        match format:
-            case "bibtex" | "bib" | "BibTex":
+        match format.lower():
+            case "bib" | "bibtex":
                 parser = BibtexParser()
-            case "ris" | "RIS":
+            case "ris":
                 parser = RisParser()
-            case "csl" | "CSL JSON" | "csljson" | "csl-json":
+            case "csl" | "csljson" | "json":
                 parser = CslParser()
             case _:
                 raise ValueError(f"unknown format '{format}'")
