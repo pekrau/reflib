@@ -61,9 +61,9 @@ class BibtexParser(Container):
         self.set("title")
         self.set_names("author")
         self.set_names("editor")
-        self.set("container-title", "journal")
+        self.set("container-title", "journal", "booktitle")
+        self.set("collection-title", "series")
         self.set("volume")
-        self.set("issue")
         self.set("issue", "number")
         if field := entry.get("pages"):
             reference["page"] = field.value.replace("--", "-")
@@ -76,7 +76,7 @@ class BibtexParser(Container):
             reference["issued"] = self.convert_date(year.value, month)
         self.set("abstract")
         self.set("language")
-        self.set("publisher")
+        self.set("publisher", "publisher", "school")
         self.set("publisher-place", "address")
         self.set("keyword", "keywords")
         for key in ["doi", "isbn", "issn", "pmid", "pmcid", "url"]:
@@ -102,9 +102,13 @@ class BibtexParser(Container):
                             )
         return reference
 
-    def set(self, ikey, ekey=None):
-        if field := self.entry.get(ekey or ikey):
-            self.reference[ikey] = field.value
+    def set(self, key, *ekeys):
+        if not ekeys:
+            ekeys = [key]
+        for ekey in ekeys:
+            if field := self.entry.get(ekey):
+                self.reference[key] = field.value
+                return
 
     def set_names(self, key):
         if field := self.entry.get(key):
