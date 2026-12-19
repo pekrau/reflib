@@ -3,12 +3,12 @@
 import copy
 import json
 import pathlib
+import os
 import sys
 import time
 
 import click
-import jsonpatch
-import jsonpointer  # Comes with jsonpatch
+import jsonpointer
 import pyperclip
 
 from textual import on, work
@@ -27,7 +27,6 @@ from textual.widgets import (
     DataTable,
     TextArea,
     Markdown,
-    LoadingIndicator,
 )
 
 from . import __version__
@@ -37,6 +36,7 @@ from .styling import DefaultStyling
 MAX_ID = 20
 MAX_CITATION = 30
 MAX_STRING = 100
+ADDITIONAL_FILENAME = "additional.json"
 
 PERSON_KEYS = [
     "author",
@@ -78,20 +78,11 @@ IDENTIFIER_FIELDS = [
     "PMID",
     "PMCID",
 ]
-NOTE_FIELD = "custom/reflib_note"
+NOTE_FIELD = "custom/reflib/note"
 TEXT_FIELDS = [
     "abstract",
 ]
 GENERAL_FIELDS = ["language", "keyword", "abstract", "note", "medium"]
-
-
-def log(*items):
-    with open("log.txt", "a") as outfile:
-        for item in items:
-            if isinstance(item, (list, dict)):
-                item = json.dumps(item, ensure_ascii=False, indent=2)
-            outfile.write(str(item))
-            outfile.write("\n")
 
 
 class ReferenceViewer(Screen):
@@ -101,7 +92,6 @@ class ReferenceViewer(Screen):
 Button { margin: 0 2; }
 #actions { height: 3; }
 #note_header { height: 1; margin: 1 0 0 0; }
-#note_title { margin: 0 6; }
 Markdown { border: solid green; }
 """
 
@@ -115,16 +105,17 @@ Markdown { border: solid green; }
     def compose(self):
         yield Header()
         yield Footer()
-        yield Horizontal(
-            Button(
-                "Save",
-                id="save",
-                variant="success",
-                disabled=self.original_reference == self.reference,
-            ),
-            Button("Cancel", id="cancel"),
-            id="actions",
-        )
+        if self.app.write_access:
+            yield Horizontal(
+                Button(
+                    "Save",
+                    id="save",
+                    variant="success",
+                    disabled=self.original_reference == self.reference,
+                ),
+                Button("Cancel", id="cancel"),
+                id="actions",
+            )
         tree = Tree(f'{self.reference["id"]} ({self.reference["type"]})')
         tree.root.expand()
         tree.root.add_leaf(f"[dim]title:[/] {self.reference['title']}", data="title")
@@ -162,11 +153,10 @@ Markdown { border: solid green; }
                 f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key
             )
         yield tree
-        value = self.reference.get("custom", {}).get("reflib_note") or ""
+        value = self.reference.get("custom", {}).get("reflib", {}).get("note") or  ""
         yield Vertical(
             Horizontal(
-                Label("[bold]Notes[/]", id="note_title"),
-                Button("Edit", id="note", compact=True),
+                Button("Note", id="note", compact=True, disabled=not self.app.write_access),
                 id="note_header",
             ),
             Markdown(value),
@@ -175,28 +165,10 @@ Markdown { border: solid green; }
     def on_mount(self):
         self.sub_title = self.reference["id"]
 
-    def on_button_pressed(self, event):
-        if event.button.id == "save":
-            event.stop()
-            self.save()
-        elif event.button.id == "cancel":
-            event.stop()
-            self.dismiss(False)
-        elif event.button.id == "note":
-            self.app.push_screen(
-                TextEditor(self.reference, NOTE_FIELD), self.check_changed
-            )
-
-    def save(self):
-        patch = jsonpatch.make_patch(self.original_reference, self.reference)
-        if patch:
-            self.reference.setdefault("patch", []).extend(patch.patch)
-            self.dismiss(True)
-        else:
-            self.dismiss(False)
-
     @on(Tree.NodeSelected)
     def edit_field(self, event):
+        if not self.app.write_access:
+            return
         if key := event.node.data:
             if any([key.startswith(person) for person in PERSON_KEYS]):
                 editor = PersonEditor
@@ -211,6 +183,16 @@ Markdown { border: solid green; }
     def check_changed(self, yes):
         if yes:
             self.recompose_flag += 1
+
+    def on_button_pressed(self, event):
+        if event.button.id == "save":
+            event.stop()
+            self.dismiss(True)
+        elif event.button.id == "cancel":
+            event.stop()
+            self.dismiss(False)
+        elif event.button.id == "note":
+            self.app.push_screen(TextEditor(self.reference, NOTE_FIELD), self.check_changed)
 
 
 class FieldEditor(ModalScreen):
@@ -263,12 +245,12 @@ class StringEditor(FieldEditor):
         except jsonpointer.JsonPointerException:
             self.value = ""
         yield Vertical(
-            Input(value=str(self.value) or "", placeholder=self.key),
             Horizontal(
                 Button("Save", id="save", variant="success"),
                 Button("Cancel", id="cancel"),
                 id="buttons",
             ),
+            Input(value=str(self.value) or "", placeholder=self.key),
         )
 
     def save(self):
@@ -294,12 +276,12 @@ class TextEditor(FieldEditor):
         if self.key == NOTE_FIELD:
             textarea.language = "markdown"
         yield Vertical(
-            textarea,
             Horizontal(
                 Button("Save", id="save", variant="success"),
                 Button("Cancel", id="cancel"),
                 id="buttons",
             ),
+            textarea,
         )
 
     def save(self):
@@ -325,16 +307,16 @@ class PersonEditor(FieldEditor):
             self.person = {}  # Indicates adding to current list of persons.
         assert isinstance(self.person, dict)
         yield Vertical(
-            *[
-                Input(id=key, value=self.person.get(key) or "", placeholder=key)
-                for key in PERSON_FIELDS
-            ],
             Horizontal(
                 Button("Save", id="save", variant="success"),
                 Button("Delete", id="delete", variant="error"),
                 Button("Cancel", id="cancel"),
                 id="buttons",
             ),
+            *[
+                Input(id=key, value=self.person.get(key) or "", placeholder=key)
+                for key in PERSON_FIELDS
+            ],
         )
 
     def save(self):
@@ -399,15 +381,15 @@ class DateEditor(FieldEditor):
         except IndexError:
             day = ""
         yield Vertical(
-            Input(id="year", value=year, placeholder=f"{self.key} year"),
-            Input(id="month", value=month, placeholder=f"{self.key} month"),
-            Input(id="day", value=day, placeholder=f"{self.key} day"),
             Horizontal(
                 Button("Save", id="save", variant="success"),
                 Button("Delete", id="delete", variant="error"),
                 Button("Cancel", id="cancel"),
                 id="buttons",
             ),
+            Input(id="year", value=year, placeholder=f"{self.key} year"),
+            Input(id="month", value=month, placeholder=f"{self.key} month"),
+            Input(id="day", value=day, placeholder=f"{self.key} day"),
         )
 
     def save(self):
@@ -446,12 +428,6 @@ class Browser(App):
     CSS = """
 Button { margin: 0 2; }
 DataTable {margin: 0 0 3 0; }
-#actions {
-    height: 3;
-    layout: grid;
-    grid-size: 3 1;
-    grid-columns: 1fr 1fr 5fr;
-}
 #search { border: solid cyan; margin: 0 1; }
 """
 
@@ -463,6 +439,7 @@ DataTable {margin: 0 0 3 0; }
         super().__init__()
         assert isinstance(refdir, pathlib.Path)
         self.refdir = refdir
+        self.write_access = os.access(refdir, os.W_OK)
         self.validate = validate
         # XXX Tried this in async to show loading, but couldn't get it to work.
         self.library = Library(DefaultStyling())
@@ -472,16 +449,12 @@ DataTable {margin: 0 0 3 0; }
         yield Header()
         yield Footer()
         yield Vertical(
-            Horizontal(
-                Button("Save", id="save", variant="success"),
-                Button("Exit", id="exit"),
-                Input(placeholder="Search...", id="search"),
-                id="actions",
-            ),
+            Input(placeholder="Search...", id="search"),
             DataTable(),
         )
 
     def on_mount(self):
+        self.sub_title = f"{len(self.library)} references{' READ ONLY' if not self.write_access else ''}"
         self.load_table()
 
     @work(thread=True, exclusive=True)
@@ -491,11 +464,11 @@ DataTable {margin: 0 0 3 0; }
         # XXX For some reason, this has no effect when called the first time.
         self.call_from_thread(setattr, table, "loading", True)
         table.clear()
-        table.add_columns("id", "m", "citation", "title")
+        table.add_columns("id", "citation", "title")
         table.cursor_type = "row"
         table.fixed_columns = 2
-        styling = self.app.library.styling
-        references = self.app.library.references()
+        styling = self.library.styling
+        references = self.library.references() # Sorted according to styling citation.
         if term := self.query_one(Input).value.casefold():
             result = []
             for reference in references:
@@ -509,10 +482,8 @@ DataTable {margin: 0 0 3 0; }
                     result.append(reference)
                 elif (
                     term
-                    in reference.get("custom", {}).get("reflib_note", "").casefold()
+                    in reference.get("custom", {}).get("reflib", {}).get("note", "").casefold()
                 ):
-                    result.append(reference)
-                elif term in reference.get("abstract", "").casefold():
                     result.append(reference)
             references = result
         self.row_reference_id = {}
@@ -525,7 +496,6 @@ DataTable {margin: 0 0 3 0; }
                 citation = citation[:MAX_CITATION] + "..."
             table.add_row(
                 id,
-                "*" if "patch" in reference else "",
                 citation,
                 reference.get("title", "[no title]"),
             )
@@ -535,47 +505,26 @@ DataTable {margin: 0 0 3 0; }
     @on(DataTable.RowSelected)
     def row_selected(self, event):
         reference = self.app.library[self.row_reference_id[event.cursor_row]]
-        self.app.push_screen(ReferenceViewer(reference), self.reference_saved)
-
-    def reference_saved(self, done):
-        if done:
-            self.load_table()
+        self.push_screen(ReferenceViewer(reference), self.save)
 
     def on_button_pressed(self, event):
         if event.button.id == "save":
             self.save()
         elif event.button.id == "exit":
             self.save()
-            self.app.exit()
+            self.exit()
 
     def action_copy_id(self):
         "Copy the id if the current reference to the clipboard."
         table = self.query_one(DataTable)
         pyperclip.copy(self.row_reference_id[table.cursor_row])
 
-    def save(self):
-        "Save the changes to the patches file for the source file."
-        library = self.app.library
-        filepatchsets = {}
-        for ref in library.references():
-            try:
-                patch = ref.pop("patch")  # Clean up the reference dict.
-            except KeyError:
-                pass
-            else:
-                filepatchsets.setdefault(library.get_source(ref), {})[ref["id"]] = patch
-        for filepath, patchset in filepatchsets.items():
-            patchesfilepath = pathlib.Path(filepath).with_suffix(".patches")
-            if patchesfilepath.exists():
-                patches = json.loads(patchesfilepath.read_text())
-            else:
-                patches = {}
-            for id, patch in patchset.items():
-                try:
-                    patches[id].extend(patch)
-                except KeyError:
-                    patches[id] = patch
-            patchesfilepath.write_text(utils.json_indent(patches))
+    def save(self, changed=False):
+        "Save all changes."
+        if not changed:
+            return
+        self.library.save(self.refdir / ADDITIONAL_FILENAME)
+        self.query_one(DataTable).loading = True
         self.load_table()
 
 

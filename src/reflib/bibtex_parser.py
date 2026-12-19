@@ -36,8 +36,7 @@ class BibtexParser(Container):
             bpm.SeparateCoAuthors(),  # Co-authors separated as list of strings.
             bpm.SplitNameParts(),  # Individual Names split into first, von, last, jr parts.
         ]
-        self.library = bp.parse_string(text, append_middleware=layers)
-        for entry in self.library.entries:
+        for entry in bp.parse_string(text, append_middleware=layers).entries:
             self.add(self.convert_entry(entry))
 
     def convert_entry(self, entry):

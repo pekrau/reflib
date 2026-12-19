@@ -133,7 +133,7 @@ class BaseStyling:
 
     def sort_references(self, references):
         """Sort the list of references in-place by the citation for each reference.
-        A disambiguation suffix is added to the the citation if required.
+        A citation suffix is stored for a reference if required.
         """
         raise NotImplementedError
 
@@ -144,6 +144,9 @@ class DefaultStyling(BaseStyling):
     and https://writing.wisc.edu/handbook/citation/doccse/nameyear/
     """
 
+    def __init__(self):
+        self.citation_suffix = {}
+
     def get_citation(self, reference):
         "Generate tokens building the citation given the reference."
         authors = self.get_authors(reference)
@@ -153,7 +156,8 @@ class DefaultStyling(BaseStyling):
             name = f"{self.get_family_name(authors[0])} and {self.get_family_name(authors[1])}"
         else:
             name = f"{self.get_family_name(authors[0])} et al."
-        yield f"{name} {self.get_year(reference)}{reference.get('disambiguation', '')}"
+        suffix = self.citation_suffix.get(reference["id"], "")
+        yield f"{name} {self.get_year(reference)}{suffix}"
 
     def get_record(self, reference):
         "Generate tokens building the bibliographic record for the given reference."
@@ -221,22 +225,18 @@ class DefaultStyling(BaseStyling):
     def sort_references(self, references):
         """Sort the list of references in-place by the citation (case insensitive)
         for each reference.
-        A disambiguation suffix is added to the the citation if required.
+        A citation suffix is stored for the reference if required.
         """
+        self.citation_suffix = {}
         lookup = {}
         for reference in references:
-            # Remove any existing disambiguation markers.
-            reference.pop("disambiguation", None)
             lookup.setdefault(self.get_citation_text(reference), []).append(reference)
-
-        # Add new disambiguation marker when needed.
         for refs in lookup.values():
             if len(refs) > 1:
                 # Sort by tuple of date and title; should be stable.
                 refs.sort(key=lambda r: (self.get_date(r), r["title"]))
-                # Surely never more than 26 disambiguation codes required?
-                for disambiguation, ref in zip(string.ascii_lowercase, refs):
-                    ref["disambiguation"] = disambiguation
-
+                # Surely never more than 26 citation suffixes required?
+                for suffix, ref in zip(string.ascii_lowercase, refs):
+                    self.citation_suffix[ref["id"]] = suffix
         # Sort in-place.
         references.sort(key=lambda r: self.get_citation_text(r).casefold())

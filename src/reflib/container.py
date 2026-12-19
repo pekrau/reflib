@@ -1,5 +1,6 @@
 "Base class for container of references."
 
+import copy
 import json
 import string
 
@@ -15,6 +16,7 @@ class Container:
 
     def __init__(self, styling: BaseStyling | None = None):
         self._references = {}  # Key: id (str); value: reference (dict)
+        self._original_references = {} # References before patching.
         self._used = set()  # The ids of references flagged as used.
         self.styling = styling
 
@@ -44,6 +46,7 @@ class Container:
         if id in self._references:
             raise KeyError(f"reference '{id}' already in references")
         self._references[id] = reference
+        self._original_references[id] = copy.deepcopy(reference)
 
     def references(self):
         "Return a list of the all references, sorted by `styling` (if defined)."
@@ -52,9 +55,9 @@ class Container:
             self.styling.sort_references(references)
         return references
 
-    def items(self):
-        "Return the sequence of tuples (id, reference), in no particular order."
-        return self._references.items()
+    def as_dict(self):
+        "Return a deep copy of the references dictionary (key: id, value:reference)."
+        return copy.deepcopy(self._references)
 
     def write(self, filepath, indent=None):
         "Write the current references to a CSL JSON format file."
@@ -77,8 +80,8 @@ class Container:
         except jsonschema.exceptions.ValidationError as error:
             raise ValueError(f"Error in '{reference.get('id')}': {str(error)}")
 
-    def modify(self, patches):
-        """Modify the references by applying patches in JSON Patch format.
+    def patch(self, patches):
+        """Patch the references by applying the given patches in JSON Patch format.
         `patches` is a dictionary with the `id` of a reference as key,
         and the JSON Patch to apply to the reference as a value.
         It is allowed to change the `id` of a reference, as long
@@ -89,15 +92,15 @@ class Container:
                 reference = self._references[id]
             except KeyError:
                 raise KeyError(f"no such reference '{id}' in references")
-            patched = jsonpatch.JsonPatch(patch).apply(reference)
-            patched_id = patched["id"].casefold()
+            jsonpatch.JsonPatch(patch).apply(reference, in_place=True)
+            patched_id = reference["id"].casefold()
             if patched_id != id:
-                if patched_id in self._references:
+                if patched_id in self:
                     raise KeyError(
                         f"patched reference id '{patched_id}' already in references"
                     )
-                del self._references[id]
-            self._references[patched_id] = patched
+                self._references[patched_id] = self._references.pop(id)
+                self._original_references[patched_id] = self._original_references.pop(id)
 
     def set_used(self, id_or_reference):
         "Flag the reference as used."
@@ -105,13 +108,15 @@ class Container:
             id_or_reference = reference["id"]
         self._used.add(id_or_reference.casefold())
 
+    def is_used(self, reference_or_id):
+        "Has the reference been flagged as used?"
+        if isinstance(id_or_reference, dict):
+            id_or_reference = reference["id"]
+        return id_or_reference.casefold() in self._used
+
     def reset_used(self):
         "Clear the memory of which references have been used."
         self._used.clear()
-
-    def is_used(self, id):
-        "Has the reference been flagged as used?"
-        return id.casefold() in self._used
 
     @property
     def used_count(self):

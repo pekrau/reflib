@@ -32,6 +32,15 @@ def json_indent(data, indent=None):
         return json.dumps(data, ensure_ascii=False, indent=indent)
 
 
+def log(*items):
+    with open("log.txt", "a") as outfile:
+        for item in items:
+            if isinstance(item, (list, dict)):
+                item = json.dumps(item, ensure_ascii=False, indent=2)
+            outfile.write(str(item))
+            outfile.write("\n")
+
+
 class Timer:
     "CPU timer."
 

@@ -2,11 +2,13 @@
 optionally apply patches to the references.
 """
 
+import copy
 import json
 import pathlib
 
 import jsonpatch
 
+from . import utils
 from .container import Container
 from .bibtex_parser import BibtexParser
 from .ris_parser import RisParser
@@ -37,6 +39,10 @@ class Library(Container):
         for ext in ["bib", "bibtex", "ris", "csl", "csljson", "json"]:
             for filepath in dirpath.glob(f"*.{ext}"):
                 self.read_file(filepath, patches=patches)
+        for ref in self:
+            oref = self._original_references[ref["id"]]
+            if ref != oref:
+                utils.log(ref, oref)
 
     def read_file(self, filepath, format=None, patches=False):
         """Read the references file, adding to the current references.
@@ -86,17 +92,20 @@ class Library(Container):
             case _:
                 raise ValueError(f"unknown format '{format}'")
         parser.parse(text)
-        if patches:
-            parser.modify(patches)
         for reference in parser:
             self.add(reference)
             self._sources[reference["id"]] = source
+        # Important: apply patches *after* add.
+        if patches:
+            parser.patch(patches)
+        utils.log(parser["popper2017-iu"])
+        utils.log(self["popper2017-iu"])
 
     def get_source(self, id_or_reference):
-        "Return the source file for the given reference or its id."
+        "Return the source file for the given reference or its id. None if none."
         if isinstance(id_or_reference, dict):
             id_or_reference = id_or_reference["id"]
-        return self._sources[id_or_reference]
+        return self._sources.get(id_or_reference)
 
     def get_sources(self):
         "Get the mapping of source files to set of reference identifiers."
@@ -105,9 +114,33 @@ class Library(Container):
             result.setdefault(filepath, set()).add(id)
         return result
 
-
-if __name__ == "__main__":
-    from .styling import DefaultStyling
-
-    library = Library(DefaultStuling())
-    library.read("~/Att_konfrontera_lejonen/referenser")
+    def save(self, additionalpath):
+        """Save the changes into patches files, or new entries into the additional file.
+        If there already is an additional file, then add to it.
+        The previous patches files are all updated, or deleted if nothing to store.
+        """
+        assert additionalpath
+        additionalpath = pathlib.Path(additionalpath)
+        if additionalpath.exists():
+            additional = json.loads(additionalpath.read_text())
+        else:
+            additional = {}
+        for reference in self:
+            if self.get_source(reference) is None:
+                additional[reference["id"]] = reference
+        if additional:
+            additionalpath.write_text(utils.json_indent(additional))
+        elif additionalpath.exists():
+            additionalpath.unlink()
+        for filepath, refids in self.get_sources().items():
+            patches = {}
+            for refid in refids:
+                patch = jsonpatch.make_patch(self._original_references[refid], self[refid])
+                if patch:
+                    patches[refid] = patch.patch
+            patchfilepath = filepath.with_suffix(".patches")
+            if patches:
+                patchfilepath.write_text(utils.json_indent(patches))
+            else:
+                if patchfilepath.exists():
+                    patchfilepath.unlink()
