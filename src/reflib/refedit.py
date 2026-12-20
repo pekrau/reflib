@@ -26,7 +26,7 @@ from textual.widgets import (
     Button,
     DataTable,
     TextArea,
-    Markdown,
+    MarkdownViewer,
 )
 
 from . import __version__
@@ -92,8 +92,12 @@ class ReferenceViewer(Screen):
 Button { margin: 0 4; }
 #actions { height: 3; }
 #note_header { height: 1; margin: 1 0 0 0; }
-Markdown { border: solid green; }
+MarkdownViewer { border: solid green; }
 """
+
+    BINDINGS = [
+        ("t", "toc", "Note TOC"),
+    ]
 
     recompose_flag = reactive(0, recompose=True)
 
@@ -120,9 +124,9 @@ Markdown { border: solid green; }
             yield Button("Cancel", id="cancel")
         tree = Tree(f'{self.reference["id"]} ({self.reference["type"]})')
         tree.root.expand()
-        tree.root.add_leaf(f"[dim]title:[/] {self.reference['title']}", data="title")
+        tree.root.add_leaf(f"{self.markup('title')}title:[/] {self.reference['title']}", data="title")
         for person_key in PERSON_KEYS:
-            node = tree.root.add(f"[dim]{person_key}[/]", data=person_key, expand=True)
+            node = tree.root.add(f"{self.markup(person_key)}{person_key}[/]", data=person_key, expand=True)
             for pos, person in enumerate(self.reference.get(person_key, [])):
                 parts = [person.get(key) for key in PERSON_FIELDS]
                 parts = [p for p in parts if p is not None]
@@ -130,12 +134,12 @@ Markdown { border: solid green; }
         if self.reference["type"] == "article-journal":
             for key in JOURNAL_FIELDS:
                 tree.root.add_leaf(
-                    f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key
+                    f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}", data=key
                 )
         elif self.reference["type"] == "book":
             for key in BOOK_FIELDS:
                 tree.root.add_leaf(
-                    f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key
+                    f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}", data=key
                 )
         for key in DATE_FIELDS:
             try:
@@ -144,27 +148,33 @@ Markdown { border: solid green; }
                 value = "-".join(value)
             except KeyError:
                 value = ""
-            tree.root.add_leaf(f"[dim]{key}:[/] {value}", data=key)
+            tree.root.add_leaf(f"{self.markup(key)}{key}:[/] {value}", data=key)
         for key in GENERAL_FIELDS:
             value = self.reference.get(key) or ""
             if len(value) > MAX_STRING:
                 value = value[:MAX_STRING] + "..."
-            tree.root.add_leaf(f"[dim]{key}:[/] {value}", data=key)
+            tree.root.add_leaf(f"{self.markup(key)}{key}:[/] {value}", data=key)
         for key in IDENTIFIER_FIELDS:
             tree.root.add_leaf(
-                f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key
+                f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}", data=key
             )
         yield tree
-        value = self.reference.get("custom", {}).get("reflib", {}).get("note") or ""
+        value = self.reference.get("custom", {}).get("reflib", {}).get("note", "")
+        markup = "[dim]" if value == self.original_reference.get("custom", {}).get("reflib", {}).get("note", "") else "[bold on purple]"
+        self.markdown = MarkdownViewer(value, show_table_of_contents=False)
         yield Vertical(
             Horizontal(
                 Button(
-                    "Note", id="note", compact=True, disabled=not self.app.write_access
+                    f"{markup} Note [/]", id="note", compact=True, disabled=not self.app.write_access
                 ),
                 id="note_header",
             ),
-            Markdown(value),
+            self.markdown,
         )
+
+    def markup(self, key):
+        "Return the markup to use for a field: denote changed with bold, else dim."
+        return "[dim]" if self.original_reference.get(key) == self.reference.get(key) else "[bold on purple]"
 
     def on_mount(self):
         self.sub_title = self.reference["id"]
@@ -199,6 +209,9 @@ Markdown { border: solid green; }
             self.app.push_screen(
                 TextEditor(self.reference, NOTE_FIELD), self.check_changed
             )
+
+    def action_toc(self):
+        self.markdown.show_table_of_contents = not self.markdown.show_table_of_contents
 
 
 class FieldEditor(ModalScreen):
