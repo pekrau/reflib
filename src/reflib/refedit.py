@@ -90,12 +90,7 @@ GENERAL_FIELDS = ["language", "keyword", "abstract", "note", "medium"]
 class ReferenceViewer(Screen):
     "Display a reference and allow editing of fields."
 
-    CSS = """
-Button { margin: 0 4; }
-#actions { height: 3; }
-#remarks_header { height: 1; margin: 1 0 0 0; }
-MarkdownViewer { border: solid green; }
-"""
+    CSS = "#remarks_header { align: left middle; height: 1; }"
 
     BINDINGS = [
         ("s", "save", "Save"),
@@ -123,7 +118,7 @@ MarkdownViewer { border: solid green; }
                     disabled=self.original_reference == self.reference,
                 ),
                 Button("Cancel", id="cancel"),
-                id="actions",
+                classes="buttons",
             )
         else:
             yield Button("Cancel", id="cancel")
@@ -190,6 +185,7 @@ MarkdownViewer { border: solid green; }
                     compact=True,
                     disabled=not self.app.write_access,
                 ),
+                classes="buttons",
                 id="remarks_header",
             ),
             self.markdown,
@@ -257,44 +253,27 @@ MarkdownViewer { border: solid green; }
     def action_quit(self):
         if self.original_reference == self.reference:
             self.app.action_quit()
-        
+
 
 class CancelScreen(ModalScreen):
     "Ask really cancel?"
 
-    CSS = """CancelScreen { align: center middle; }
-
-#dialog {
-    grid-size: 2;
-    grid-gutter: 1 2;
-    grid-rows: 1fr 3;
-    padding: 0 1;
-    width: 60;
-    height: 11;
-    border: thick grey 80%;
-    background: $surface;
-}
-
-#question {
-    column-span: 2;
-    height: 1fr;
-    width: 1fr;
-    content-align: center middle;
-}
-
-Button { width: 100%; }
-"""
-
     def compose(self):
-        yield Grid(
-            Label("Are you sure you want to cancel without saving?", id="question"),
-            Button("Cancel", variant="error", id="cancel"),
-            Button("Cancel", variant="primary", id="cancel"),
-            id="dialog",
+        yield Vertical(
+            Container(
+                Label("Are you sure you want to cancel without saving?"),
+                classes="header",
+            ),
+            Horizontal(
+                Button("Yes", id="yes", variant="error"),
+                Button("Cancel", id="cancel", variant="primary"),
+                classes="buttons",
+            ),
+            classes="form",
         )
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id == "cancel":
+        if event.button.id == "yes":
             self.dismiss(True)
         else:
             self.dismiss(False)
@@ -337,28 +316,6 @@ class FieldEditor(ModalScreen):
 class StringEditor(FieldEditor):
     "Editor for a simple string field."
 
-    CSS = """StringEditor { align: center middle; }
-
-Container.header {
-    align: center middle;
-    margin: 0 4;
-    height: 2;
-}
-
-Vertical {
-    width: 80%;
-    height: auto;
-    border: thick grey 80%;
-    background: $surface;
-}
-
-Horizontal {
-    align: center middle;
-    margin: 1;
-    height: 3;
-}
-"""
-
     def compose(self):
         try:
             self.value = jsonpointer.resolve_pointer(self.reference, f"/{self.key}")
@@ -370,7 +327,9 @@ Horizontal {
             Horizontal(
                 Button("Save", id="save", variant="success"),
                 Button("Cancel", id="cancel"),
+                classes="buttons",
             ),
+            classes="form",
         )
 
     def save(self):
@@ -385,31 +344,7 @@ Horizontal {
 class TextEditor(FieldEditor):
     "Editor for a multi-line text."
 
-    CSS = """TextEditor { align: center middle; }
-
-Container.header {
-    align: center middle;
-    margin: 0 4;
-    height: 2;
-}
-
-Vertical {
-    width: 80%;
-    height: auto;
-    border: thick grey 80%;
-    background: $surface;
-}
-
-TextArea {
-    height: 36;
-}
-
-Horizontal {
-    align: center middle;
-    margin: 1;
-    height: 3;
-}
-"""
+    CSS = "Vertical.form { width: 80%; height: auto; }"
 
     def compose(self):
         try:
@@ -426,7 +361,9 @@ Horizontal {
             Horizontal(
                 Button("Save", id="save", variant="success"),
                 Button("Cancel", id="cancel"),
+                classes="buttons",
             ),
+            classes="form",
         )
 
     def save(self):
@@ -441,43 +378,7 @@ Horizontal {
 class PersonEditor(FieldEditor):
     "Editor for all parts of the name of a person."
 
-    CSS = """PersonEditor { align: center middle; }
-
-Label {
-    margin: 1 2;
-    height: 3;
-}
-
-Container.header {
-    align: center middle;
-    margin: 0 4;
-    height: 3;
-}
-
-Container.row {
-    align: right middle;
-}
-
-Vertical {
-    width: 120;
-    height: 36;
-    border: thick grey 80%;
-    background: $surface;
-}
-
-Grid {
-    grid-size: 2;
-    grid-columns: auto 1fr;
-    grid-rows: 3;
-    align: center middle;
-}
-
-Horizontal {
-    align: center middle;
-    margin: 1;
-    height: 3;
-}
-"""
+    CSS = "Vertical.form { width: 120; height: 36; }"
 
     def compose(self):
         try:
@@ -510,8 +411,9 @@ Horizontal {
             ]
         yield Vertical(
             Container(Label(title), classes="header"),
-            Grid(*cells),
-            Horizontal(*buttons),
+            Grid(*cells, classes="form"),
+            Horizontal(*buttons, classes="buttons"),
+            classes="form",
         )
 
     def save(self):
@@ -554,43 +456,7 @@ Horizontal {
 class DateEditor(FieldEditor):
     "Editor for date; range of dates not currently implemented."
 
-    CSS = """DateEditor { align: center middle; }
-
-Label {
-    margin: 1 2;
-    height: 3;
-}
-
-Container.header {
-    align: center middle;
-    margin: 0 4;
-    height: 3;
-}
-
-Container.row {
-    align: right middle;
-}
-
-Vertical {
-    width: 80;
-    height: 19;
-    border: thick grey 80%;
-    background: $surface;
-}
-
-Grid {
-    grid-size: 2;
-    grid-columns: auto 1fr;
-    grid-rows: 3;
-    align: center middle;
-}
-
-Horizontal {
-    align: center middle;
-    margin: 1;
-    height: 3;
-}
-"""
+    CSS = "Vertical.form { width: 80; height: 19; }"
 
     def compose(self):
         try:
@@ -630,8 +496,10 @@ Horizontal {
                 Input(id="month", value=month),
                 Container(Label("day"), classes="row"),
                 Input(id="day", value=day),
+                classes="form",
             ),
-            Horizontal(*buttons),
+            Horizontal(*buttons, classes="buttons"),
+            classes="form",
         )
 
     def save(self):
@@ -666,8 +534,51 @@ class Browser(App):
     "App for viewing and editing references in files in a directory."
 
     CSS = """
-Button { margin: 0 2; }
+ModalScreen { align: center middle; }
+
+Label {
+    margin: 1 2;
+    height: 3;
+}
+
+Button { margin: 0 4; }
+
 DataTable {margin: 0 0 3 0; }
+
+TextArea { height: 36; }
+
+MarkdownViewer { border: solid green; }
+
+Vertical.form {
+    width: 80;
+    height: auto;
+    border: thick grey 80%;
+    background: $surface;
+}
+
+Grid.form {
+    grid-size: 2;
+    grid-columns: auto 1fr;
+    grid-rows: 3;
+    align: center middle;
+}
+
+Container.header {
+    align: center middle;
+    margin: 0 4;
+    height: 3;
+}
+
+Container.row {
+    align: right middle;
+}
+
+Horizontal.buttons {
+    align: center middle;
+    margin: 1;
+    height: 3;
+}
+
 #search { border: solid cyan; margin: 0 1; }
 """
 
@@ -686,6 +597,7 @@ DataTable {margin: 0 0 3 0; }
         self.library = Library(DefaultStyling())
         self.library.read_directory(self.refdir)
         self.current_reference = None
+        self.search_term_length = 0
 
     def compose(self):
         yield Header()
@@ -700,8 +612,20 @@ DataTable {margin: 0 0 3 0; }
         self.sub_title = f"{len(self.library)} references"
         self.load_table()
 
-    @work(thread=True, exclusive=True)
     @on(Input.Changed, "#search")
+    def new_search(self):
+        "Do new search if term is sufficiently long."
+        term = self.query_one(Input).value.strip()
+        # More characters; wait until at least 3.
+        if (length := len(term)) > self.search_term_length:
+            if length >= 3:
+                self.load_table()
+        # Fewer characters.
+        else:
+            self.load_table()
+        self.search_term_length = length
+
+    @work(thread=True, exclusive=True)
     async def load_table(self):
         table = self.query_one(DataTable)
         # XXX For some reason, this has no effect when called the first time.
@@ -712,7 +636,7 @@ DataTable {margin: 0 0 3 0; }
         table.fixed_columns = 2
         styling = self.library.styling
         references = self.library.references()  # Sorted according to styling citation.
-        if term := self.query_one(Input).value.casefold():
+        if term := self.query_one(Input).value.strip().casefold():
             result = []
             for reference in references:
                 if term in reference["id"].casefold():
