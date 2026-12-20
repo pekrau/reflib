@@ -15,7 +15,7 @@ from textual import on, work
 from textual.app import App
 from textual.screen import Screen, ModalScreen
 from textual.reactive import reactive
-from textual.containers import Vertical, Horizontal
+from textual.containers import Vertical, Horizontal, Grid, Container
 from textual.widgets import (
     Header,
     Footer,
@@ -30,6 +30,7 @@ from textual.widgets import (
 )
 
 from . import __version__
+from . import utils
 from .library import Library
 from .styling import DefaultStyling
 
@@ -78,9 +79,10 @@ IDENTIFIER_FIELDS = [
     "PMID",
     "PMCID",
 ]
-NOTE_FIELD = "custom/reflib/note"
+REMARKS_FIELD = "custom/reflib/remarks"
 TEXT_FIELDS = [
     "abstract",
+    "note",
 ]
 GENERAL_FIELDS = ["language", "keyword", "abstract", "note", "medium"]
 
@@ -91,20 +93,23 @@ class ReferenceViewer(Screen):
     CSS = """
 Button { margin: 0 4; }
 #actions { height: 3; }
-#note_header { height: 1; margin: 1 0 0 0; }
+#remarks_header { height: 1; margin: 1 0 0 0; }
 MarkdownViewer { border: solid green; }
 """
 
     BINDINGS = [
-        ("t", "toc", "Note TOC"),
+        ("s", "save", "Save"),
+        ("c", "cancel", "Cancel"),
+        ("t", "toc", "Remarks TOC"),
+        ("q", "quit", "Quit"),
     ]
 
     recompose_flag = reactive(0, recompose=True)
 
-    def __init__(self, reference):
+    def __init__(self):
         super().__init__()
-        self.reference = reference
-        self.original_reference = copy.deepcopy(reference)
+        self.reference = self.app.current_reference
+        self.original_reference = copy.deepcopy(self.reference)
 
     def compose(self):
         yield Header()
@@ -124,9 +129,15 @@ MarkdownViewer { border: solid green; }
             yield Button("Cancel", id="cancel")
         tree = Tree(f'{self.reference["id"]} ({self.reference["type"]})')
         tree.root.expand()
-        tree.root.add_leaf(f"{self.markup('title')}title:[/] {self.reference['title']}", data="title")
+        tree.root.add_leaf(
+            f"{self.markup('title')}title:[/] {self.reference['title']}", data="title"
+        )
         for person_key in PERSON_KEYS:
-            node = tree.root.add(f"{self.markup(person_key)}{person_key}[/]", data=person_key, expand=True)
+            node = tree.root.add(
+                f"{self.markup(person_key)}{person_key}[/]",
+                data=person_key,
+                expand=True,
+            )
             for pos, person in enumerate(self.reference.get(person_key, [])):
                 parts = [person.get(key) for key in PERSON_FIELDS]
                 parts = [p for p in parts if p is not None]
@@ -134,12 +145,14 @@ MarkdownViewer { border: solid green; }
         if self.reference["type"] == "article-journal":
             for key in JOURNAL_FIELDS:
                 tree.root.add_leaf(
-                    f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}", data=key
+                    f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}",
+                    data=key,
                 )
         elif self.reference["type"] == "book":
             for key in BOOK_FIELDS:
                 tree.root.add_leaf(
-                    f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}", data=key
+                    f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}",
+                    data=key,
                 )
         for key in DATE_FIELDS:
             try:
@@ -159,22 +172,36 @@ MarkdownViewer { border: solid green; }
                 f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}", data=key
             )
         yield tree
-        value = self.reference.get("custom", {}).get("reflib", {}).get("note", "")
-        markup = "[dim]" if value == self.original_reference.get("custom", {}).get("reflib", {}).get("note", "") else "[bold on purple]"
+        value = self.reference.get("custom", {}).get("reflib", {}).get("remarks", "")
+        markup = (
+            "[dim]"
+            if value
+            == self.original_reference.get("custom", {})
+            .get("reflib", {})
+            .get("remarks", "")
+            else "[bold on purple]"
+        )
         self.markdown = MarkdownViewer(value, show_table_of_contents=False)
         yield Vertical(
             Horizontal(
                 Button(
-                    f"{markup} Note [/]", id="note", compact=True, disabled=not self.app.write_access
+                    f"{markup} Remarks [/]",
+                    id="remarks",
+                    compact=True,
+                    disabled=not self.app.write_access,
                 ),
-                id="note_header",
+                id="remarks_header",
             ),
             self.markdown,
         )
 
     def markup(self, key):
         "Return the markup to use for a field: denote changed with bold, else dim."
-        return "[dim]" if self.original_reference.get(key) == self.reference.get(key) else "[bold on purple]"
+        return (
+            "[dim]"
+            if self.original_reference.get(key) == self.reference.get(key)
+            else "[bold on purple]"
+        )
 
     def on_mount(self):
         self.sub_title = self.reference["id"]
@@ -201,26 +228,80 @@ MarkdownViewer { border: solid green; }
     def on_button_pressed(self, event):
         if event.button.id == "save":
             event.stop()
-            self.dismiss(True)
+            self.action_save()
         elif event.button.id == "cancel":
             event.stop()
-            self.dismiss(False)
-        elif event.button.id == "note":
+            self.action_cancel()
+        elif event.button.id == "remarks":
             self.app.push_screen(
-                TextEditor(self.reference, NOTE_FIELD), self.check_changed
+                TextEditor(self.reference, REMARKS_FIELD), self.check_changed
             )
+
+    def action_save(self):
+        self.dismiss(True)
+
+    def action_cancel(self, yes=None):
+        if self.original_reference != self.reference:
+            if yes:
+                self.reference.clear()
+                self.reference.update(self.original_reference)
+                self.dismiss(False)
+            elif yes is None:
+                self.app.push_screen(CancelScreen(), self.action_cancel)
+        else:
+            self.dismiss(False)
 
     def action_toc(self):
         self.markdown.show_table_of_contents = not self.markdown.show_table_of_contents
 
+    def action_quit(self):
+        if self.original_reference == self.reference:
+            self.app.action_quit()
+        
+
+class CancelScreen(ModalScreen):
+    "Ask really cancel?"
+
+    CSS = """CancelScreen { align: center middle; }
+
+#dialog {
+    grid-size: 2;
+    grid-gutter: 1 2;
+    grid-rows: 1fr 3;
+    padding: 0 1;
+    width: 60;
+    height: 11;
+    border: thick grey 80%;
+    background: $surface;
+}
+
+#question {
+    column-span: 2;
+    height: 1fr;
+    width: 1fr;
+    content-align: center middle;
+}
+
+Button { width: 100%; }
+"""
+
+    def compose(self):
+        yield Grid(
+            Label("Are you sure you want to cancel without saving?", id="question"),
+            Button("Cancel", variant="error", id="cancel"),
+            Button("Cancel", variant="primary", id="cancel"),
+            id="dialog",
+        )
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "cancel":
+            self.dismiss(True)
+        else:
+            self.dismiss(False)
+
 
 class FieldEditor(ModalScreen):
     "Abstract editor for a field."
-
-    CSS = """
-Button { margin: 0 2; }
-#buttons { height: 3; }
-"""
 
     def __init__(self, reference, key):
         super().__init__()
@@ -256,20 +337,40 @@ Button { margin: 0 2; }
 class StringEditor(FieldEditor):
     "Editor for a simple string field."
 
+    CSS = """StringEditor { align: center middle; }
+
+Container.header {
+    align: center middle;
+    margin: 0 4;
+    height: 2;
+}
+
+Vertical {
+    width: 80%;
+    height: auto;
+    border: thick grey 80%;
+    background: $surface;
+}
+
+Horizontal {
+    align: center middle;
+    margin: 1;
+    height: 3;
+}
+"""
+
     def compose(self):
-        yield Header()
-        yield Footer()
         try:
             self.value = jsonpointer.resolve_pointer(self.reference, f"/{self.key}")
         except jsonpointer.JsonPointerException:
             self.value = ""
         yield Vertical(
+            Container(Label(self.key), classes="header"),
+            Input(value=str(self.value) or ""),
             Horizontal(
                 Button("Save", id="save", variant="success"),
                 Button("Cancel", id="cancel"),
-                id="buttons",
             ),
-            Input(value=str(self.value) or "", placeholder=self.key),
         )
 
     def save(self):
@@ -284,23 +385,48 @@ class StringEditor(FieldEditor):
 class TextEditor(FieldEditor):
     "Editor for a multi-line text."
 
+    CSS = """TextEditor { align: center middle; }
+
+Container.header {
+    align: center middle;
+    margin: 0 4;
+    height: 2;
+}
+
+Vertical {
+    width: 80%;
+    height: auto;
+    border: thick grey 80%;
+    background: $surface;
+}
+
+TextArea {
+    height: 36;
+}
+
+Horizontal {
+    align: center middle;
+    margin: 1;
+    height: 3;
+}
+"""
+
     def compose(self):
-        yield Header()
-        yield Footer()
         try:
             self.value = jsonpointer.resolve_pointer(self.reference, f"/{self.key}")
         except jsonpointer.JsonPointerException:
             self.value = ""
-        textarea = TextArea(text=self.value or "", placeholder=self.key)
-        if self.key == NOTE_FIELD:
-            textarea.language = "markdown"
         yield Vertical(
+            Container(Label(self.key), classes="header"),
+            TextArea(
+                text=self.value,
+                classes="twocols",
+                language="markdown" if self.key == REMARKS_FIELD else None,
+            ),
             Horizontal(
                 Button("Save", id="save", variant="success"),
                 Button("Cancel", id="cancel"),
-                id="buttons",
             ),
-            textarea,
         )
 
     def save(self):
@@ -315,9 +441,45 @@ class TextEditor(FieldEditor):
 class PersonEditor(FieldEditor):
     "Editor for all parts of the name of a person."
 
+    CSS = """PersonEditor { align: center middle; }
+
+Label {
+    margin: 1 2;
+    height: 3;
+}
+
+Container.header {
+    align: center middle;
+    margin: 0 4;
+    height: 3;
+}
+
+Container.row {
+    align: right middle;
+}
+
+Vertical {
+    width: 120;
+    height: 36;
+    border: thick grey 80%;
+    background: $surface;
+}
+
+Grid {
+    grid-size: 2;
+    grid-columns: auto 1fr;
+    grid-rows: 3;
+    align: center middle;
+}
+
+Horizontal {
+    align: center middle;
+    margin: 1;
+    height: 3;
+}
+"""
+
     def compose(self):
-        yield Header()
-        yield Footer()
         try:
             self.person = jsonpointer.resolve_pointer(self.reference, f"/{self.key}")
             if isinstance(self.person, list):
@@ -325,52 +487,65 @@ class PersonEditor(FieldEditor):
         except jsonpointer.JsonPointerException:
             self.person = {}  # Indicates adding to current list of persons.
         assert isinstance(self.person, dict)
-        yield Vertical(
-            Horizontal(
+        parts = self.key.split("/")
+        role = parts[0]
+        if len(parts) == 2:
+            title = f"{role} {int(parts[1])+1}"
+        else:
+            title = role
+        cells = []
+        for key in PERSON_FIELDS:
+            cells.append(Container(Label(key), classes="row"))
+            cells.append(Input(id=key, value=self.person.get(key, "")))
+        if self.person:
+            buttons = [
                 Button("Save", id="save", variant="success"),
                 Button("Delete", id="delete", variant="error"),
                 Button("Cancel", id="cancel"),
-                id="buttons",
-            ),
-            *[
-                Input(id=key, value=self.person.get(key) or "", placeholder=key)
-                for key in PERSON_FIELDS
-            ],
+            ]
+        else:
+            buttons = [
+                Button("Save", id="save", variant="success"),
+                Button("Cancel", id="cancel"),
+            ]
+        yield Vertical(
+            Container(Label(title), classes="header"),
+            Grid(*cells),
+            Horizontal(*buttons),
         )
 
     def save(self):
         role = self.key.split("/")[0]
-        current = self.reference.get(role, [])
+        persons = self.reference.get(role, [])
 
         data = {}  # Collect the non-empty field values.
         for key in PERSON_FIELDS:
-            value = self.query_one(f"#{key}").value
+            value = self.query_one(f"#{key}").value.strip()
             if value:
                 data[key] = value
 
         if self.person:  # Existing person.
             if data:  # There is data; modify person.
-                for key, value in data.items():
-                    jsonpointer.set_pointer(
-                        self.reference, f"/{role}/{key}", value, create=True
-                    )
+                jsonpointer.set_pointer(
+                    self.reference, f"/{self.key}", data, create=True
+                )
             else:  # No data; delete person.
-                current.remove(self.person)
-                if current:
-                    jsonpointer.set_pointer(self.reference, f"/{role}", current)
+                persons.remove(self.person)
+                if persons:
+                    jsonpointer.set_pointer(self.reference, f"/{role}", persons)
                 else:
                     self.reference.pop(role, None)
         elif data:  # New person.
-            current.append(data)
-            jsonpointer.set_pointer(self.reference, f"/{role}", current, create=True)
+            persons.append(data)
+            jsonpointer.set_pointer(self.reference, f"/{role}", persons, create=True)
         self.dismiss(True)
 
     def delete(self):
         role, number = self.key.split("/")
-        current = self.reference.get(role, [])
-        current.pop(int(number))
-        if current:
-            jsonpointer.set_pointer(self.reference, f"/{role}", current)
+        persons = self.reference.get(role, [])
+        persons.pop(int(number))
+        if persons:
+            jsonpointer.set_pointer(self.reference, f"/{role}", persons)
         else:
             self.reference.pop(role, None)
         self.dismiss(True)
@@ -379,9 +554,45 @@ class PersonEditor(FieldEditor):
 class DateEditor(FieldEditor):
     "Editor for date; range of dates not currently implemented."
 
+    CSS = """DateEditor { align: center middle; }
+
+Label {
+    margin: 1 2;
+    height: 3;
+}
+
+Container.header {
+    align: center middle;
+    margin: 0 4;
+    height: 3;
+}
+
+Container.row {
+    align: right middle;
+}
+
+Vertical {
+    width: 80;
+    height: 19;
+    border: thick grey 80%;
+    background: $surface;
+}
+
+Grid {
+    grid-size: 2;
+    grid-columns: auto 1fr;
+    grid-rows: 3;
+    align: center middle;
+}
+
+Horizontal {
+    align: center middle;
+    margin: 1;
+    height: 3;
+}
+"""
+
     def compose(self):
-        yield Header()
-        yield Footer()
         try:
             self.value = jsonpointer.resolve_pointer(self.reference, f"/{self.key}")
         except jsonpointer.JsonPointerException:
@@ -399,16 +610,28 @@ class DateEditor(FieldEditor):
             day = date[2]
         except IndexError:
             day = ""
-        yield Vertical(
-            Horizontal(
+        if date:
+            buttons = [
                 Button("Save", id="save", variant="success"),
                 Button("Delete", id="delete", variant="error"),
                 Button("Cancel", id="cancel"),
-                id="buttons",
+            ]
+        else:
+            buttons = [
+                Button("Save", id="save", variant="success"),
+                Button("Cancel", id="cancel"),
+            ]
+        yield Vertical(
+            Container(Label(self.key), classes="header"),
+            Grid(
+                Container(Label("year"), classes="row"),
+                Input(id="year", value=year),
+                Container(Label("month"), classes="row"),
+                Input(id="month", value=month),
+                Container(Label("day"), classes="row"),
+                Input(id="day", value=day),
             ),
-            Input(id="year", value=year, placeholder=f"{self.key} year"),
-            Input(id="month", value=month, placeholder=f"{self.key} month"),
-            Input(id="day", value=day, placeholder=f"{self.key} day"),
+            Horizontal(*buttons),
         )
 
     def save(self):
@@ -450,6 +673,7 @@ DataTable {margin: 0 0 3 0; }
 
     BINDINGS = [
         ("i", "copy_id", "Copy id"),
+        ("q", "quit", "Quit"),
     ]
 
     def __init__(self, refdir, validate, write_access=True):
@@ -461,6 +685,7 @@ DataTable {margin: 0 0 3 0; }
         # XXX Tried this in async to show loading, but couldn't get it to work.
         self.library = Library(DefaultStyling())
         self.library.read_directory(self.refdir)
+        self.current_reference = None
 
     def compose(self):
         yield Header()
@@ -476,7 +701,7 @@ DataTable {margin: 0 0 3 0; }
         self.load_table()
 
     @work(thread=True, exclusive=True)
-    @on(Input.Changed)
+    @on(Input.Changed, "#search")
     async def load_table(self):
         table = self.query_one(DataTable)
         # XXX For some reason, this has no effect when called the first time.
@@ -502,12 +727,13 @@ DataTable {margin: 0 0 3 0; }
                     term
                     in reference.get("custom", {})
                     .get("reflib", {})
-                    .get("note", "")
+                    .get("remarks", "")
                     .casefold()
                 ):
                     result.append(reference)
             references = result
         self.row_reference_id = {}
+        cursor_row = None
         for pos, reference in enumerate(references):
             id = reference["id"]
             if len(id) > MAX_ID:
@@ -521,24 +747,18 @@ DataTable {margin: 0 0 3 0; }
                 reference.get("title", "[no title]"),
             )
             self.row_reference_id[pos] = reference["id"]
+            if reference is self.current_reference:
+                cursor_row = pos
+        if cursor_row is not None:
+            table.move_cursor(row=cursor_row)
         self.call_from_thread(setattr, table, "loading", False)
 
     @on(DataTable.RowSelected)
     def row_selected(self, event):
-        reference = self.app.library[self.row_reference_id[event.cursor_row]]
-        self.push_screen(ReferenceViewer(reference), self.save)
-
-    def on_button_pressed(self, event):
-        if event.button.id == "save":
-            self.save()
-        elif event.button.id == "exit":
-            self.save()
-            self.exit()
-
-    def action_copy_id(self):
-        "Copy the id if the current reference to the clipboard."
-        table = self.query_one(DataTable)
-        pyperclip.copy(self.row_reference_id[table.cursor_row])
+        self.current_reference = self.app.library[
+            self.row_reference_id[event.cursor_row]
+        ]
+        self.push_screen(ReferenceViewer(), self.save)
 
     def save(self, changed=False):
         "Save all changes."
@@ -547,6 +767,14 @@ DataTable {margin: 0 0 3 0; }
         self.library.save(self.refdir / ADDITIONAL_FILENAME)
         self.query_one(DataTable).loading = True
         self.load_table()
+
+    def action_copy_id(self):
+        "Copy the id if the current reference to the clipboard."
+        table = self.query_one(DataTable)
+        pyperclip.copy(self.row_reference_id[table.cursor_row])
+
+    def action_quit(self):
+        self.app.exit()
 
 
 @click.command
