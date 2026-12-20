@@ -23,32 +23,45 @@ class RisParser(Container):
                 entry.setdefault(key, []).append(line[6:].strip())
 
     def convert_entry(self, entry):
-        self.reference = reference = {"id": None}  # Placeholder for id, if present.
+        self.reference = reference = {"id": None}  # Placeholder for id.
         self.entry = entry
         match entry["TY"][0]:
             case "JOUR" | "EJOUR" | "INPR":
                 reference["type"] = "article-journal"
-            case "BOOK" | "EBOOK":
+            case "BOOK" | "EBOOK" | "EDBOOK" | "CONF":
                 reference["type"] = "book"
             case "CHAP" | "ECHAP":
                 reference["type"] = "chapter"
+            case "MGZN":
+                reference["type"] = "article-magazine"
+            case "NEWS":
+                reference["type"] = "article-newspaper"
             case "CPAPER":
                 reference["type"] = "paper-conference"
+            case "RPRT":
+                reference["type"] = "report"
+            case "THES":
+                reference["type"] = "thesis"
+            case "UNPB":
+                reference["type"] = "manuscript"
+            case "ELEC":
+                reference["type"] = "webpage"
             case _:
                 raise ValueError(f"cannot handle RIS type '{entry['TY'][0]}'")
         self.set("id", "ID")
         self.set("title", "TI", "T1")
         if values := (entry.get("AU", []) + entry.get("A1", [])):
             reference["author"] = self.convert_names(values)
-        if values := entry.get("A2"):
+        if values := (entry.get("A2", []) + entry.get("ED", [])):
             reference["editor"] = self.convert_names(values)
         if values := (entry.get("A3", []) + entry.get("A4", [])):
             reference["translator"] = self.convert_names(values)
-        self.set("container-title", "JO", "JF")
+        self.set("container-title", "JO", "JF", "T2")
         self.set("container-title-short", "JA", "J1", "J2", "T2")
+        self.set("collection-title", "T3")
         self.set("volume", "VL")
         self.set("issue", "IS")
-        if values := (entry.get("SP", []) + entry.get("SE", [])):
+        if values := (entry.get("SP", []) + entry.get("EP", []) + entry.get("SE", [])):
             if len(values) == 2:
                 reference["page"] = "-".join(values)
             else:
@@ -80,6 +93,7 @@ class RisParser(Container):
                     reference["PMID"] = parts[-1]
             elif "URL" not in reference:  # Can keep only one URL?
                 reference["URL"] = url
+        self.set("note", "N1")
         if reference["id"]:
             reference["id"] = utils.safe(reference["id"])
         else:  # If no id in the source, then generate and set it.

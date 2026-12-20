@@ -1,4 +1,4 @@
-"Browse and edit references in files in a directory."
+"View and edit references in files in a directory."
 
 import copy
 import json
@@ -89,7 +89,7 @@ class ReferenceViewer(Screen):
     "Display a reference and allow editing of fields."
 
     CSS = """
-Button { margin: 0 2; }
+Button { margin: 0 4; }
 #actions { height: 3; }
 #note_header { height: 1; margin: 1 0 0 0; }
 Markdown { border: solid green; }
@@ -116,6 +116,8 @@ Markdown { border: solid green; }
                 Button("Cancel", id="cancel"),
                 id="actions",
             )
+        else:
+            yield Button("Cancel", id="cancel")
         tree = Tree(f'{self.reference["id"]} ({self.reference["type"]})')
         tree.root.expand()
         tree.root.add_leaf(f"[dim]title:[/] {self.reference['title']}", data="title")
@@ -153,10 +155,12 @@ Markdown { border: solid green; }
                 f"[dim]{key}:[/] {self.reference.get(key) or ""}", data=key
             )
         yield tree
-        value = self.reference.get("custom", {}).get("reflib", {}).get("note") or  ""
+        value = self.reference.get("custom", {}).get("reflib", {}).get("note") or ""
         yield Vertical(
             Horizontal(
-                Button("Note", id="note", compact=True, disabled=not self.app.write_access),
+                Button(
+                    "Note", id="note", compact=True, disabled=not self.app.write_access
+                ),
                 id="note_header",
             ),
             Markdown(value),
@@ -192,7 +196,9 @@ Markdown { border: solid green; }
             event.stop()
             self.dismiss(False)
         elif event.button.id == "note":
-            self.app.push_screen(TextEditor(self.reference, NOTE_FIELD), self.check_changed)
+            self.app.push_screen(
+                TextEditor(self.reference, NOTE_FIELD), self.check_changed
+            )
 
 
 class FieldEditor(ModalScreen):
@@ -423,8 +429,6 @@ class DateEditor(FieldEditor):
 class Browser(App):
     "App for viewing and editing references in files in a directory."
 
-    TITLE = "refedit"
-
     CSS = """
 Button { margin: 0 2; }
 DataTable {margin: 0 0 3 0; }
@@ -435,11 +439,11 @@ DataTable {margin: 0 0 3 0; }
         ("i", "copy_id", "Copy id"),
     ]
 
-    def __init__(self, refdir, validate):
+    def __init__(self, refdir, validate, write_access=True):
         super().__init__()
         assert isinstance(refdir, pathlib.Path)
         self.refdir = refdir
-        self.write_access = os.access(refdir, os.W_OK)
+        self.write_access = write_access
         self.validate = validate
         # XXX Tried this in async to show loading, but couldn't get it to work.
         self.library = Library(DefaultStyling())
@@ -454,7 +458,8 @@ DataTable {margin: 0 0 3 0; }
         )
 
     def on_mount(self):
-        self.sub_title = f"{len(self.library)} references{' READ ONLY' if not self.write_access else ''}"
+        self.title = "refedit" if self.write_access else "refview"
+        self.sub_title = f"{len(self.library)} references"
         self.load_table()
 
     @work(thread=True, exclusive=True)
@@ -468,7 +473,7 @@ DataTable {margin: 0 0 3 0; }
         table.cursor_type = "row"
         table.fixed_columns = 2
         styling = self.library.styling
-        references = self.library.references() # Sorted according to styling citation.
+        references = self.library.references()  # Sorted according to styling citation.
         if term := self.query_one(Input).value.casefold():
             result = []
             for reference in references:
@@ -482,7 +487,10 @@ DataTable {margin: 0 0 3 0; }
                     result.append(reference)
                 elif (
                     term
-                    in reference.get("custom", {}).get("reflib", {}).get("note", "").casefold()
+                    in reference.get("custom", {})
+                    .get("reflib", {})
+                    .get("note", "")
+                    .casefold()
                 ):
                     result.append(reference)
             references = result
@@ -538,13 +546,15 @@ DataTable {margin: 0 0 3 0; }
         exists=True,
         file_okay=False,
         dir_okay=True,
+        writable=True,
         resolve_path=True,
         path_type=pathlib.Path,
     ),
     help=f"Directory containing references files (BibTex, RIS, CSL JSON).",
 )
 def cli(dirpath, validate):
-    Browser(dirpath, validate).run()
+    app = Browser(dirpath, validate, write_access=True)
+    app.run()
 
 
 if __name__ == "__main__":

@@ -27,6 +27,7 @@ classifiers = [
 
 [project.scripts]
 refedit = "reflib:refedit.cli"
+refview = "reflib:refview.cli"
 reftool = "reflib:reftool.cli"
 
 [project.urls]

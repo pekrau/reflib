@@ -20,11 +20,17 @@ def json_indent(data, indent=None):
     "JSON to string, indent partially if not specified."
     if indent is None:
         if isinstance(data, dict):
-            content = ",\n  ".join([f'"{key}": {json.dumps(value, ensure_ascii=False)}'
-                                    for key, value in data.items()])
+            content = ",\n  ".join(
+                [
+                    f'"{key}": {json.dumps(value, ensure_ascii=False)}'
+                    for key, value in data.items()
+                ]
+            )
             return f"{{\n  {content}\n}}"
         elif isinstance(data, list):
-            content = ",\n  ".join([json.dumps(value, ensure_ascii=False) for value in data])
+            content = ",\n  ".join(
+                [json.dumps(value, ensure_ascii=False) for value in data]
+            )
             return f"[\n  {content}\n]"
         else:
             return json.dumps(data, ensure_ascii=False)
@@ -52,10 +58,9 @@ class Timer:
 
 
 if __name__ == "__main__":
-    data = json_indent(dict(a=dict(b=1, c="apaloeor"), b=[1,2,3]))
+    data = json_indent(dict(a=dict(b=1, c="apaloeor"), b=[1, 2, 3]))
     json.loads(data)
     print(data)
     data = json_indent(["qpwo", 2, 3, dict(b=2, c=1234)])
     json.loads(data)
     print(data)
-    

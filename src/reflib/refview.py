@@ -1,0 +1,32 @@
+"View references in files in a directory."
+
+import pathlib
+
+import click
+
+from . import __version__
+from .refedit import Browser
+
+
+@click.command
+@click.help_option("--help", "-h")
+@click.version_option(version=__version__)
+@click.option("-V", "--validate", is_flag=True, help="Validate CSL JSON data.")
+@click.argument(
+    "dirpath",
+    type=click.Path(
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+        resolve_path=True,
+        path_type=pathlib.Path,
+    ),
+    help=f"Directory containing references files (BibTex, RIS, CSL JSON).",
+)
+def cli(dirpath, validate):
+    app = Browser(dirpath, validate, write_access=False)
+    app.run()
+
+
+if __name__ == "__main__":
+    cli()

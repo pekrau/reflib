@@ -14,7 +14,7 @@ def test_id_patch(BIBTEX):
     patches = {
         "lie-panis2026-qc": [dict(op="replace", path="/id", value="lie-panis2026")]
     }
-    parser.modify(patches)
+    parser.patch(patches)
     assert "lie-panis2026-qc" not in parser
     assert "lie-panis2026" in parser
 

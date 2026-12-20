@@ -17,7 +17,10 @@ from .styling import DefaultStyling
     "-V", "--validate", is_flag=True, help="Validate against the CSL JSON schema."
 )
 @click.option(
-    "-C", "--check", is_flag=True, help="Check if fields id, title, author have no value."
+    "-C",
+    "--check",
+    is_flag=True,
+    help="Check if fields id, title, author have no value.",
 )
 @click.option(
     "--no-patches", is_flag=True, help="Do not apply patches files to the data."
@@ -68,7 +71,9 @@ def cli(path, validate=False, check=False, no_patches=False, outputpath=None):
                 if not reference.get("author"):
                     raise KeyError("missing author")
             except KeyError as error:
-                click.echo(f"{error}: {reference.get('id', '-')} {styling.get_record_text(reference)}")
+                click.echo(
+                    f"{error}: {reference.get('id', '-')} {styling.get_record_text(reference)}"
+                )
     if outputpath:
         timer = utils.Timer()
         library.write(outputpath)

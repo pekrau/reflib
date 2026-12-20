@@ -16,7 +16,7 @@ class Container:
 
     def __init__(self, styling: BaseStyling | None = None):
         self._references = {}  # Key: id (str); value: reference (dict)
-        self._original_references = {} # References before patching.
+        self._original_references = {}  # References before patching.
         self._used = set()  # The ids of references flagged as used.
         self.styling = styling
 
@@ -54,6 +54,10 @@ class Container:
         if self.styling:
             self.styling.sort_references(references)
         return references
+
+    def items(self):
+        "Return sequence of tuples (id, reference) for all references."
+        return self._references.items()
 
     def as_dict(self):
         "Return a deep copy of the references dictionary (key: id, value:reference)."
@@ -100,7 +104,9 @@ class Container:
                         f"patched reference id '{patched_id}' already in references"
                     )
                 self._references[patched_id] = self._references.pop(id)
-                self._original_references[patched_id] = self._original_references.pop(id)
+                self._original_references[patched_id] = self._original_references.pop(
+                    id
+                )
 
     def set_used(self, id_or_reference):
         "Flag the reference as used."

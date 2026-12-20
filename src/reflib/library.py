@@ -39,10 +39,6 @@ class Library(Container):
         for ext in ["bib", "bibtex", "ris", "csl", "csljson", "json"]:
             for filepath in dirpath.glob(f"*.{ext}"):
                 self.read_file(filepath, patches=patches)
-        for ref in self:
-            oref = self._original_references[ref["id"]]
-            if ref != oref:
-                utils.log(ref, oref)
 
     def read_file(self, filepath, format=None, patches=False):
         """Read the references file, adding to the current references.
@@ -98,8 +94,6 @@ class Library(Container):
         # Important: apply patches *after* add.
         if patches:
             parser.patch(patches)
-        utils.log(parser["popper2017-iu"])
-        utils.log(self["popper2017-iu"])
 
     def get_source(self, id_or_reference):
         "Return the source file for the given reference or its id. None if none."
@@ -135,7 +129,9 @@ class Library(Container):
         for filepath, refids in self.get_sources().items():
             patches = {}
             for refid in refids:
-                patch = jsonpatch.make_patch(self._original_references[refid], self[refid])
+                patch = jsonpatch.make_patch(
+                    self._original_references[refid], self[refid]
+                )
                 if patch:
                     patches[refid] = patch.patch
             patchfilepath = filepath.with_suffix(".patches")

@@ -46,7 +46,7 @@ class BibtexParser(Container):
         match entry.entry_type:
             case "article":
                 reference["type"] = "article-journal"
-            case "book":
+            case "book" | "proceedings":
                 reference["type"] = "book"
             case "inbook":
                 reference["type"] = "chapter"
@@ -54,8 +54,14 @@ class BibtexParser(Container):
                 reference["type"] = "collection"
             case "inproceedings":
                 reference["type"] = "paper-conference"
+            case "techrepo":
+                reference["type"] = "report"
+            case "phdthesis":
+                reference["type"] = "thesis"
+            case "unpublished":
+                reference["type"] = "manuscript"
             case "misc":
-                reference["type"] = "document"
+                reference["type"] = "webpage"
             case _:
                 raise ValueError(f"cannot handle BibTex type '{entry.entry_type}'")
         self.set("title")
