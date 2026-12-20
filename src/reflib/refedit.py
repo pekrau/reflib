@@ -24,6 +24,7 @@ from textual.widgets import (
     Tree,
     Input,
     Button,
+    Link,
     DataTable,
     TextArea,
     MarkdownViewer,
@@ -38,6 +39,10 @@ MAX_ID = 20
 MAX_CITATION = 30
 MAX_STRING = 100
 ADDITIONAL_FILENAME = "additional.json"
+
+DOI_HREF = "https://doi.org/{doi}"
+PMID_HREF = "https://pubmed.ncbi.nlm.nih.gov/{pmid}"
+ISBN_HREF = "https://isbnsearch.org/isbn/{isbn}"
 
 PERSON_KEYS = [
     "author",
@@ -76,6 +81,7 @@ IDENTIFIER_FIELDS = [
     "URL",
     "ISBN",
     "ISSN",
+    "DOI",
     "PMID",
     "PMCID",
 ]
@@ -107,21 +113,34 @@ class ReferenceViewer(Screen):
         self.original_reference = copy.deepcopy(self.reference)
 
     def compose(self):
-        yield Header()
-        yield Footer()
+        buttons = []
         if self.app.write_access:
-            yield Horizontal(
+            buttons.append(
                 Button(
                     "Save",
                     id="save",
                     variant="success",
                     disabled=self.original_reference == self.reference,
-                ),
-                Button("Cancel", id="cancel"),
-                classes="buttons",
+                )
             )
-        else:
-            yield Button("Cancel", id="cancel")
+        buttons.append(Button("Cancel", id="cancel"))
+        if url := self.reference.get("URL"):
+            buttons.append(Container(Link("URL", url=url), classes="link"))
+        if doi := self.reference.get("DOI"):
+            buttons.append(
+                Container(Link("DOI", url=DOI_HREF.format(doi=doi)), classes="link")
+            )
+        if pmid := self.reference.get("PMID"):
+            buttons.append(
+                Container(Link("PMID", url=PMID_HREF.format(pmid=pmid)), classes="link")
+            )
+        if isbn := self.reference.get("ISBN"):
+            buttons.append(
+                Container(Link("ISBN", url=ISBN_HREF.format(isbn=isbn)), classes="link")
+            )
+        yield Header()
+        yield Footer()
+        yield Horizontal(*buttons, classes="buttons")
         tree = Tree(f'{self.reference["id"]} ({self.reference["type"]})')
         tree.root.expand()
         tree.root.add_leaf(
@@ -571,6 +590,11 @@ Container.header {
 
 Container.row {
     align: right middle;
+}
+
+Container.link {
+    width: auto;
+    padding: 1 2;
 }
 
 Horizontal.buttons {
