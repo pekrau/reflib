@@ -1,4 +1,4 @@
-"Parse references from BibTex format text, converting to CSL JSON."
+"Parse references from BibTeX format text, converting to CSL JSON."
 
 import calendar
 import string
@@ -25,7 +25,7 @@ MONTHS.update(
 
 
 class BibtexParser(Container):
-    """Parse references from BibTex format text, converting to CSL JSON.
+    """Parse references from BibTeX format text, converting to CSL JSON.
     The references are added to the current.
     """
 
@@ -40,7 +40,7 @@ class BibtexParser(Container):
             self.add(self.convert_entry(entry))
 
     def convert_entry(self, entry):
-        "Convert a BibTex entry into a CSL JSON reference."
+        "Convert a BibTeX entry into a CSL JSON reference."
         self.reference = reference = {"id": entry.key.casefold()}
         self.entry = entry
         match entry.entry_type:
@@ -52,73 +52,66 @@ class BibtexParser(Container):
                 reference["type"] = "chapter"
             case "incollection":
                 reference["type"] = "collection"
-            case "inproceedings":
+            case "conference" | "inproceedings":
                 reference["type"] = "paper-conference"
-            case "techrepo":
+            case "techreport" | "report":
                 reference["type"] = "report"
-            case "phdthesis":
+            case "phdthesis" | "thesis":
                 reference["type"] = "thesis"
             case "unpublished":
                 reference["type"] = "manuscript"
-            case "misc":
+            case "electronic" | "www" | "online" | "misc":
                 reference["type"] = "webpage"
             case _:
-                raise ValueError(f"cannot handle BibTex type '{entry.entry_type}'")
-        self.set("title")
-        self.set_names("author")
-        self.set_names("editor")
-        self.set("container-title", "journal", "booktitle")
+                raise ValueError(f"cannot handle BibTeX type '{entry.entry_type}'")
+        self.set("title", "title")
+        if field := self.entry.get("author"):
+            self.reference["author"] = self.convert_names(field.value)
+        if field := self.entry.get("editor"):
+            self.reference["editor"] = self.convert_names(field.value)
+        self.set("container-title", "journal", "journaltitle", "booktitle")
         self.set("collection-title", "series")
-        self.set("volume")
-        self.set("issue", "number")
+        self.set("volume", "volume")
+        self.set("issue", "number", "issue")
         if field := entry.get("pages"):
             reference["page"] = field.value.replace("--", "-")
-        self.set("edition")
+        self.set("edition", "edition")
         if year := entry.get("year"):
             if month := entry.get("month"):
                 month = month.value
             else:
                 month = None
             reference["issued"] = self.convert_date(year.value, month)
-        self.set("abstract")
-        self.set("language")
+        self.set("abstract", "abstract")
+        self.set("language", "language", "langid")
         self.set("publisher", "publisher", "school")
-        self.set("publisher-place", "address")
+        self.set("publisher-place", "address", "location")
         self.set("keyword", "keywords")
         for key in ["doi", "isbn", "issn", "pmid", "pmcid", "url"]:
             self.set(key.upper(), key)
-        # Handle website as represented in Paperpile.
-        if entry.entry_type == "misc":
-            if field := entry.get("howpublished"):
-                try:
-                    pos = field.value.index("http")
-                except ValueError:
-                    pass
-                else:
-                    reference["URL"] = field.value[pos:].rstrip("}")
-                    reference["type"] = "webpage"
-            if field := entry.get("note"):
-                if field.value.startswith("Accessed:"):
-                    parts = field.value.split()
-                    if len(parts) == 2:
-                        parts = parts[1].split("-")
-                        if len(parts) == 3:
-                            reference["accessed"] = self.convert_date(
-                                parts[0], parts[1], parts[2]
+        if field := entry.get("howpublished"):
+            try:
+                pos = field.value.index("http")
+            except ValueError:
+                pass
+            else:
+                reference["URL"] = field.value[pos:].rstrip("}")
+        if field := entry.get("note"):
+            if field.value.startswith("Accessed:"):
+                parts = field.value.split()
+                if len(parts) == 2:
+                    parts = parts[1].split("-")
+                    if len(parts) == 3:
+                        reference["accessed"] = self.convert_date(
+                            parts[0], parts[1], parts[2]
                             )
         return reference
 
     def set(self, key, *ekeys):
-        if not ekeys:
-            ekeys = [key]
         for ekey in ekeys:
             if field := self.entry.get(ekey):
                 self.reference[key] = field.value
                 return
-
-    def set_names(self, key):
-        if field := self.entry.get(key):
-            self.reference[key] = self.convert_names(field.value)
 
     def convert_names(self, value):
         "Convert the value into list of CSL JSON names."

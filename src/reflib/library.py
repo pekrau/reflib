@@ -1,5 +1,5 @@
-"""Library to read, access and write references from file(s) and
-optionally apply patches to the references.
+"""Library to read, access and write references from BibTeX, RIS and CSL JSON file(s)
+and optionally apply patches to the references.
 """
 
 import copy
@@ -27,7 +27,7 @@ class Library(Container):
     def read_directory(self, dirpath, patches=True):
         """Read the references files in the given directory.
         The format of each file is determined by its extension:
-        - `.bib`, `.bibtex`: BibText
+        - `.bib`, `.bibtex`: BibTeX
         - `.ris`: RIS
         - `.csl`, `.csljson`, `.json`: CSL JSON
         For each file, also reads and applies the corresponding patches
@@ -74,7 +74,7 @@ class Library(Container):
     def read_text(self, text, format, source=None, patches=None):
         """Read the bibliography text, adding to the current references.
         The currently allowed formats are (character case is not significant):
-        - `bib`, `bibtex`: BibTex
+        - `bib`, `bibtex`: BibTeX
         - `ris`: RIS
         - `csl`, `.csljson`, `json`: CSL JSON
         """
@@ -108,24 +108,27 @@ class Library(Container):
             result.setdefault(filepath, set()).add(id)
         return result
 
-    def save(self, additionalpath):
-        """Save the changes into patches files, or new entries into the additional file.
-        If there already is an additional file, then add to it.
-        The previous patches files are all updated, or deleted if nothing to store.
+    def save(self, manualpath):
+        """Save the changes into patches files. The previous patches files
+        are all updated, or deleted if nothing to store.
+
+        If there are entries that have been added manually, then store
+        them in the `manualpath` file. If there already is a `manualpath` file,
+        then add to it.
         """
-        assert additionalpath
-        additionalpath = pathlib.Path(additionalpath)
-        if additionalpath.exists():
-            additional = json.loads(additionalpath.read_text())
+        assert manualpath
+        manualpath = pathlib.Path(manualpath)
+        if manualpath.exists():
+            manual = json.loads(manualpath.read_text())
         else:
-            additional = {}
+            manual = {}
         for reference in self:
             if self.get_source(reference) is None:
-                additional[reference["id"]] = reference
-        if additional:
-            additionalpath.write_text(utils.json_indent(additional))
-        elif additionalpath.exists():
-            additionalpath.unlink()
+                manual[reference["id"]] = reference
+        if manual:
+            manualpath.write_text(utils.json_indent(manual))
+        elif manualpath.exists():
+            manualpath.unlink()
         for filepath, refids in self.get_sources().items():
             patches = {}
             for refid in refids:

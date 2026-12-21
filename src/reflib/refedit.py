@@ -38,7 +38,7 @@ from .styling import DefaultStyling
 MAX_ID = 20
 MAX_CITATION = 30
 MAX_STRING = 100
-ADDITIONAL_FILENAME = "additional.json"
+MANUAL_FILENAME = "manual.json"
 
 DOI_HREF = "https://doi.org/{doi}"
 PMID_HREF = "https://pubmed.ncbi.nlm.nih.gov/{pmid}"
@@ -712,7 +712,7 @@ Horizontal.buttons {
         "Save all changes."
         if not changed:
             return
-        self.library.save(self.refdir / ADDITIONAL_FILENAME)
+        self.library.save(self.refdir / MANUAL_FILENAME)
         self.query_one(DataTable).loading = True
         self.load_table()
 
@@ -739,7 +739,7 @@ Horizontal.buttons {
         resolve_path=True,
         path_type=pathlib.Path,
     ),
-    help=f"Directory containing references files (BibTex, RIS, CSL JSON).",
+    help=f"Directory containing references files (BibTeX, RIS, CSL JSON).",
 )
 def cli(dirpath, validate):
     app = Browser(dirpath, validate, write_access=True)

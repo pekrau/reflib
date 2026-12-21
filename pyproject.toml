@@ -1,7 +1,7 @@
 [project]
 name = "reflib"
-version = "0.6.0"
-description = "Handle bibliographic data read from BibText, RIS and CSL JSON files, using CSL JSON as native format. Package and CLI tools."
+version = "0.6.1"
+description = "Handle bibliographic data read from BibTeX, RIS and CSL JSON files, using CSL JSON as native format. Package and CLI tools."
 readme = "README.md"
 authors = [
     { name = "Per Kraulis", email = "per.kraulis@gmail.com" }
@@ -19,8 +19,9 @@ dependencies = [
 
 keywords = ["python", "bibliography","BibTex", "RIS", "CSL JSON",]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
+  "Intended Audience :: End Users/Desktop",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.14",
 ]
