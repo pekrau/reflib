@@ -67,7 +67,10 @@ class BaseStyling:
                 givens[pos] = "".join([p.upper()[0] for p in parts])
         given = "".join(givens)
         if family_first:
-            return f"{family}{family_first_delimiter}{given}"
+            if given:
+                return f"{family}{family_first_delimiter}{given}"
+            else:
+                return family
         else:
             return f"{given} {family}"
 
@@ -89,10 +92,13 @@ class BaseStyling:
         - If `bc` is True, render negative year as `yearBC` and positive year less
           than 1000 as `yearAD`. Otherwise as an integer with a minus when negative.
         """
-        if original:
-            date = reference.get("original-date", reference["issued"])
-        else:
-            date = reference["issued"]
+        try:
+            if original:
+                date = reference.get("original-date") or reference["issued"]
+            else:
+                date = reference["issued"]
+        except KeyError:
+            return "unknown"
         year = date["date-parts"][0][0]
         if bc:
             try:
@@ -129,7 +135,10 @@ class BaseStyling:
 
     def get_container_title(self, reference):
         "Get `container-title-short` if available, else `container-title`."
-        return reference.get("container-title-short", reference["container-title"])
+        try:
+            return reference.get("container-title-short") or reference["container-title"]
+        except KeyError:
+            return "unknown"
 
     def sort_references(self, references):
         """Sort the list of references in-place by the citation for each reference.
@@ -224,8 +233,7 @@ class DefaultStyling(BaseStyling):
 
     def sort_references(self, references):
         """Sort the list of references in-place by the citation (case insensitive)
-        for each reference.
-        A citation suffix is stored for the reference if required.
+        for each reference. A citation suffix is stored for the reference if required.
         """
         self.citation_suffix = {}
         lookup = {}

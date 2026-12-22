@@ -2,6 +2,7 @@
 
 import copy
 import json
+import random
 import string
 
 import jsonpatch
@@ -41,8 +42,30 @@ class Container:
         return self._references.get(id, default)
 
     def add(self, reference):
-        "Add the reference, which must be in CSL JSON format."
-        id = reference["id"].casefold()
+        """Add the reference, which must be in CSL JSON format.
+
+        If there is no `id`, then generate it from the first author family name
+        and the issued year, together with a random two-letter suffix.
+        Raise ValueError if `id` could not be generated.
+        """
+        try:
+            id = reference["id"].casefold()
+        except KeyError:
+            try:
+                name = utils.safe(reference["author"][0]["family"])
+                year = reference["issued"]["date-parts"][0][0]
+            except (KeyError, IndexError) as error:
+                raise ValueError(f"could not generate id: {str(error)}")
+            suffix = random.choice(string.ascii_lowercase) + random.choice(
+                string.ascii_lowercase
+            )
+            id = f"{name}{year}-{suffix}"
+            while id in self._references:  # Ensure unique id.
+                suffix = random.choice(string.ascii_lowercase) + random.choice(
+                    string.ascii_lowercase
+                )
+                id = f"{name}{year}-{suffix}"
+            reference["id"] = id
         if id in self._references:
             raise KeyError(f"reference '{id}' already in references")
         self._references[id] = reference

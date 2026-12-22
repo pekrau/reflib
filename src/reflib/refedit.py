@@ -1,4 +1,4 @@
-"View and edit references in files in a directory."
+"CLI to view and edit references in files in a directory."
 
 import copy
 import json
@@ -28,6 +28,7 @@ from textual.widgets import (
     DataTable,
     TextArea,
     MarkdownViewer,
+    Select,
 )
 
 from . import __version__
@@ -39,6 +40,8 @@ MAX_ID = 20
 MAX_CITATION = 30
 MAX_STRING = 100
 MANUAL_FILENAME = "manual.json"
+
+TYPES = ["article-journal", "book", "webpage", "chapter", "collection", "paper-conference", "report", "thesis", "manuscript", "software", "personal-communication"]
 
 DOI_HREF = "https://doi.org/{doi}"
 PMID_HREF = "https://pubmed.ncbi.nlm.nih.gov/{pmid}"
@@ -90,7 +93,7 @@ TEXT_FIELDS = [
     "abstract",
     "note",
 ]
-GENERAL_FIELDS = ["language", "keyword", "abstract", "note", "medium"]
+GENERAL_FIELDS = ["language", "keyword", "abstract", "note", "medium",]
 
 
 class ReferenceViewer(Screen):
@@ -140,14 +143,15 @@ class ReferenceViewer(Screen):
             )
         yield Header()
         yield Footer()
-        yield Horizontal(*buttons, classes="buttons")
+        yield Horizontal(*buttons, classes="row")
         if "id" not in self.reference:
             tree = Tree("New")
         else:
             tree = Tree(f'{self.reference["id"]} ({self.reference["type"]})')
         tree.root.expand()
         tree.root.add_leaf(
-            f"{self.markup('title')}title:[/] {self.reference.get('title', '')}", data="title"
+            f"{self.markup('title')}title:[/] {self.reference.get('title', '')}",
+            data="title",
         )
         for person_key in PERSON_KEYS:
             node = tree.root.add(
@@ -207,7 +211,7 @@ class ReferenceViewer(Screen):
                     compact=True,
                     disabled=not self.app.write_access,
                 ),
-                classes="buttons",
+                classes="row",
                 id="remarks_header",
             ),
             self.markdown,
@@ -256,18 +260,21 @@ class ReferenceViewer(Screen):
             )
 
     def action_save(self):
-        self.dismiss(True)
+        if self.reference.get("id"):
+            self.dismiss(True)
 
     def action_cancel(self, yes=None):
-        if self.original_reference != self.reference:
-            if yes:
-                self.reference.clear()
-                self.reference.update(self.original_reference)
-                self.dismiss(False)
-            elif yes is None:
-                self.app.push_screen(CancelScreen(), self.action_cancel)
-        else:
+        if self.original_reference == self.reference:  # No change to data; just exit.
             self.dismiss(False)
+            return
+        if yes:  # Cancel has been confirmed; retrieve original data.
+            self.reference.clear()
+            self.reference.update(self.original_reference)
+            self.dismiss(False)
+        elif yes is None:  # Cancel must be confirmed once.
+            self.app.push_screen(CancelScreen(), self.action_cancel)
+        else:  # Cancel has been declined; just stay in this screen.
+            pass
 
     def action_toc(self):
         self.markdown.show_table_of_contents = not self.markdown.show_table_of_contents
@@ -288,8 +295,8 @@ class CancelScreen(ModalScreen):
             ),
             Horizontal(
                 Button("Yes", id="yes", variant="error"),
-                Button("Cancel", id="cancel", variant="primary"),
-                classes="buttons",
+                Button("No, stay here", id="no", variant="primary"),
+                classes="row",
             ),
             classes="form",
         )
@@ -349,7 +356,7 @@ class StringEditor(FieldEditor):
             Horizontal(
                 Button("Save", id="save", variant="success"),
                 Button("Cancel", id="cancel"),
-                classes="buttons",
+                classes="row",
             ),
             classes="form",
         )
@@ -383,7 +390,7 @@ class TextEditor(FieldEditor):
             Horizontal(
                 Button("Save", id="save", variant="success"),
                 Button("Cancel", id="cancel"),
-                classes="buttons",
+                classes="row",
             ),
             classes="form",
         )
@@ -434,7 +441,7 @@ class PersonEditor(FieldEditor):
         yield Vertical(
             Container(Label(title), classes="header"),
             Grid(*cells, classes="form"),
-            Horizontal(*buttons, classes="buttons"),
+            Horizontal(*buttons, classes="row"),
             classes="form",
         )
 
@@ -520,7 +527,7 @@ class DateEditor(FieldEditor):
                 Input(id="day", value=day),
                 classes="form",
             ),
-            Horizontal(*buttons, classes="buttons"),
+            Horizontal(*buttons, classes="row"),
             classes="form",
         )
 
@@ -552,6 +559,63 @@ class DateEditor(FieldEditor):
         self.dismiss(True)
 
 
+class NewReference(ModalScreen):
+    "Get required data for a new reference."
+
+    CSS = """
+#new_form {
+    align: center middle;
+    grid-size: 2;
+    grid-columns: 18 1fr;
+    grid-rows: auto;
+}
+
+#new_vertical {
+    height: 24;
+    width: 80%;
+    border: thick grey 80%;
+    background: $surface;
+}
+"""
+
+    def compose(self):
+        yield Vertical(
+            Container(Label("[bold]New reference[/b]"), classes="header"),
+            Grid(
+                Label("Type"),
+                Select([(type, type) for type in TYPES], id="type"),
+                Label("Title"),
+                Input(id="title"),
+                Label("Author family"),
+                Input(id="author_family"),
+                Label("Issued year"),
+                Input(id="issued_year"),
+                id="new_form",
+            ),
+            Horizontal(
+                Button("Create", id="create", variant="primary"),
+                Button("Cancel", id="cancel"),
+                classes="row",
+            ),
+            id="new_vertical",
+        )
+
+    def on_button_pressed(self, event):
+        if event.button.id == "create":
+            ok = True
+            values = {}
+            for id in ["type", "title", "author_family", "issued_year"]:
+                if value := self.query_one(f"#{id}").value.strip():
+                    values[id] = value
+                else:
+                    self.app.notify(f"Missing {id}", severity="error")
+                    ok = False
+            if ok:
+                self.dismiss(values)
+        elif event.button.id == "cancel":
+            self.dismiss(False)
+
+
 class Browser(App):
     "App for viewing and editing references in files in a directory."
 
@@ -578,13 +642,6 @@ Vertical.form {
     background: $surface;
 }
 
-Grid.form {
-    grid-size: 2;
-    grid-columns: auto 1fr;
-    grid-rows: 3;
-    align: center middle;
-}
-
 Container.header {
     align: center middle;
     margin: 0 4;
@@ -600,13 +657,13 @@ Container.link {
     padding: 1 2;
 }
 
-Horizontal.buttons {
-    align: center middle;
-    margin: 1;
+Horizontal.header {
     height: 3;
 }
 
-Horizontal.header {
+Horizontal.row {
+    align: center middle;
+    margin: 1;
     height: 3;
 }
 
@@ -628,7 +685,6 @@ Horizontal.header {
         self.refdir = refdir
         self.write_access = write_access
         self.validate = validate
-        # XXX Tried this in async to show loading, but couldn't get it to work.
         self.library = Library(DefaultStyling())
         self.library.read_directory(self.refdir)
         self.current_reference = None
@@ -654,24 +710,22 @@ Horizontal.header {
     @on(Input.Changed, "#search")
     def load_table(self):
         table = self.query_one(DataTable)
-        # XXX For some reason, this has no effect when called the first time.
         table.clear()
         table.add_columns("id", "citation", "title")
         table.cursor_type = "row"
         table.fixed_columns = 2
         styling = self.library.styling
-        references = self.library.references()  # Sorted according to styling citation.
         if term := self.query_one(Input).value.strip().casefold():
-            result = []
-            for reference in references:
+            references = []
+            for reference in self.library:
                 if term in reference["id"].casefold():
-                    result.append(reference)
+                    references.append(reference)
                 elif term in styling.get_citation_text(reference).casefold():
-                    result.append(reference)
+                    references.append(reference)
                 elif term in styling.get_record_text(reference).casefold():
-                    result.append(reference)
+                    references.append(reference)
                 elif term in reference.get("keyword", "").casefold():
-                    result.append(reference)
+                    references.append(reference)
                 elif (
                     term
                     in reference.get("custom", {})
@@ -679,8 +733,10 @@ Horizontal.header {
                     .get("remarks", "")
                     .casefold()
                 ):
-                    result.append(reference)
-            references = result
+                    references.append(reference)
+        else:
+            references = list(self.library)
+        styling.sort_references(references)
         self.row_reference_id = {}
         cursor_row = None
         for pos, reference in enumerate(references):
@@ -708,17 +764,10 @@ Horizontal.header {
         ]
         self.push_screen(ReferenceViewer(), self.save)
 
-    def save(self, changed=False):
-        "Save all changes."
-        if not changed:
-            return
-        self.library.save(self.refdir / MANUAL_FILENAME)
-        self.load_table()
-
     def on_button_pressed(self, event):
         if event.button.id == "new":
             self.current_reference = {}
-            self.push_screen(ReferenceViewer(), self.save)
+            self.push_screen(NewReference(), self.create)
 
     def action_copy_id(self):
         "Copy the id if the current reference to the clipboard."
@@ -727,6 +776,25 @@ Horizontal.header {
 
     def action_quit(self):
         self.app.exit()
+
+    def create(self, data):
+        if data:
+            reference = {
+                "type": data["type"],
+                "title": data["title"],
+                "author": [{"family": data["author_family"]}],
+                "issued": {"date-parts": [[data["issued_year"]]]}
+            }
+            self.library.add(reference) # This will generate and add the id.
+            self.current_reference = reference
+            self.push_screen(ReferenceViewer(), self.save)
+
+    def save(self, changed=False):
+        "Save all changes."
+        if not changed:
+            return
+        self.library.save(self.refdir / MANUAL_FILENAME)
+        self.load_table()
 
 
 @click.command

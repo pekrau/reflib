@@ -1,4 +1,4 @@
-"View references in files in a directory."
+"CLI to view references in files in a directory."
 
 import pathlib
 
@@ -21,7 +21,7 @@ from .refedit import Browser
         resolve_path=True,
         path_type=pathlib.Path,
     ),
-    help=f"Directory containing references files (BibTex, RIS, CSL JSON).",
+    help=f"Directory containing references files (BibTeX, RIS, CSL JSON).",
 )
 def cli(dirpath, validate):
     app = Browser(dirpath, validate, write_access=False)

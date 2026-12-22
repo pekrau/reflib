@@ -78,6 +78,7 @@ class Library(Container):
         - `ris`: RIS
         - `csl`, `.csljson`, `json`: CSL JSON
         """
+        assert source is None or isinstance(source, pathlib.Path)
         match format.lower():
             case "bib" | "bibtex":
                 parser = BibtexParser()
@@ -109,28 +110,30 @@ class Library(Container):
         return result
 
     def save(self, manualpath):
-        """Save the changes into patches files. The previous patches files
-        are all updated, or deleted if nothing to store.
+        """Save the changes into patches files. The previous patches
+        files are all updated, or deleted if nothing to store.
 
-        If there are entries that have been added manually, then store them
-        in the `manualpath` file. If there already is a `manualpath` file,
-        then add to it.
+        Entries that have been added manually are stored in the
+        `manualpath` file. No patch file is created for the
+        `manualpath` file.
         """
-        assert manualpath
-        manualpath = pathlib.Path(manualpath)
-        if manualpath.exists():
-            manual = json.loads(manualpath.read_text())
-        else:
-            manual = {}
+        assert isinstance(manualpath, pathlib.Path)
+        manual = []
+        # Find the manually added references; either new (source None) or from 'manual.json'.
         for reference in self:
-            # XXX create id for new
-            if self.get_source(reference) is None:
-                manual[reference["id"]] = reference
+            source = self.get_source(reference)
+            if source is None or source == manualpath:
+                manual.append(reference)
+        # Write out manually added references, if any.
         if manual:
             manualpath.write_text(utils.json_indent(manual))
+        # Remove manually added references file, if no such references, but file exists.
         elif manualpath.exists():
             manualpath.unlink()
+        # Write out patches for all but manually added entries.
         for filepath, refids in self.get_sources().items():
+            if filepath is None or filepath == manualpath:
+                continue
             patches = {}
             for refid in refids:
                 patch = jsonpatch.make_patch(

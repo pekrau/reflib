@@ -48,6 +48,8 @@ class BibtexParser(Container):
                 reference["type"] = "article-journal"
             case "book" | "proceedings":
                 reference["type"] = "book"
+            case "electronic" | "www" | "online" | "misc":
+                reference["type"] = "webpage"
             case "inbook":
                 reference["type"] = "chapter"
             case "incollection":
@@ -60,8 +62,6 @@ class BibtexParser(Container):
                 reference["type"] = "thesis"
             case "unpublished":
                 reference["type"] = "manuscript"
-            case "electronic" | "www" | "online" | "misc":
-                reference["type"] = "webpage"
             case _:
                 raise ValueError(f"cannot handle BibTeX type '{entry.entry_type}'")
         self.set("title", "title")
@@ -104,7 +104,7 @@ class BibtexParser(Container):
                     if len(parts) == 3:
                         reference["accessed"] = self.convert_date(
                             parts[0], parts[1], parts[2]
-                            )
+                        )
         return reference
 
     def set(self, key, *ekeys):
