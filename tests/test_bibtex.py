@@ -11,8 +11,8 @@ def test_bibtex(BIBTEX):
     references = list(parser)
     assert len(references) == 7
 
-    import json
+    # import json
 
-    with open("bibtex.json", "w") as outfile:
-        json.dump(references, outfile, ensure_ascii=False, indent=2)
-    parser.write("csl_json.json")
+    # with open("bibtex.json", "w") as outfile:
+    #     json.dump(references, outfile, ensure_ascii=False, indent=2)
+    # parser.write("csl_json.json")

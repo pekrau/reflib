@@ -10,7 +10,8 @@ def test_ris(RIS):
     parser.parse(RIS)
     references = list(parser)
     assert len(references) == 5
-    import json
 
-    with open("ris.json", "w") as outfile:
-        json.dump(references, outfile, ensure_ascii=False, indent=2)
+    # import json
+
+    # with open("ris.json", "w") as outfile:
+    #     json.dump(references, outfile, ensure_ascii=False, indent=2)

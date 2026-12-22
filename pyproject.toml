@@ -1,6 +1,6 @@
 [project]
 name = "reflib"
-version = "0.6.1"
+version = "0.6.2"
 description = "Handle bibliographic data read from BibTeX, RIS and CSL JSON files, using CSL JSON as native format. Package and CLI tools."
 readme = "README.md"
 authors = [

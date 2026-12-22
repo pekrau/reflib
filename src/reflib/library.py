@@ -112,8 +112,8 @@ class Library(Container):
         """Save the changes into patches files. The previous patches files
         are all updated, or deleted if nothing to store.
 
-        If there are entries that have been added manually, then store
-        them in the `manualpath` file. If there already is a `manualpath` file,
+        If there are entries that have been added manually, then store them
+        in the `manualpath` file. If there already is a `manualpath` file,
         then add to it.
         """
         assert manualpath
@@ -123,6 +123,7 @@ class Library(Container):
         else:
             manual = {}
         for reference in self:
+            # XXX create id for new
             if self.get_source(reference) is None:
                 manual[reference["id"]] = reference
         if manual:

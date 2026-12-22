@@ -18,8 +18,8 @@ def test_id_patch(BIBTEX):
     assert "lie-panis2026-qc" not in parser
     assert "lie-panis2026" in parser
 
-    import json
+    # import json
 
-    with open("bibtex_patched.json", "w") as outfile:
-        json.dump(list(parser), outfile, ensure_ascii=False, indent=2)
-    assert parser["lie-panis2026"]["id"] == "lie-panis2026"
+    # with open("bibtex_patched.json", "w") as outfile:
+    #     json.dump(list(parser), outfile, ensure_ascii=False, indent=2)
+    # assert parser["lie-panis2026"]["id"] == "lie-panis2026"

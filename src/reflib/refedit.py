@@ -141,10 +141,13 @@ class ReferenceViewer(Screen):
         yield Header()
         yield Footer()
         yield Horizontal(*buttons, classes="buttons")
-        tree = Tree(f'{self.reference["id"]} ({self.reference["type"]})')
+        if "id" not in self.reference:
+            tree = Tree("New")
+        else:
+            tree = Tree(f'{self.reference["id"]} ({self.reference["type"]})')
         tree.root.expand()
         tree.root.add_leaf(
-            f"{self.markup('title')}title:[/] {self.reference['title']}", data="title"
+            f"{self.markup('title')}title:[/] {self.reference.get('title', '')}", data="title"
         )
         for person_key in PERSON_KEYS:
             node = tree.root.add(
@@ -156,18 +159,18 @@ class ReferenceViewer(Screen):
                 parts = [person.get(key) for key in PERSON_FIELDS]
                 parts = [p for p in parts if p is not None]
                 node.add_leaf(", ".join(parts), f"{person_key}/{pos}")
-        if self.reference["type"] == "article-journal":
-            for key in JOURNAL_FIELDS:
-                tree.root.add_leaf(
-                    f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}",
-                    data=key,
-                )
-        elif self.reference["type"] == "book":
-            for key in BOOK_FIELDS:
-                tree.root.add_leaf(
-                    f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}",
-                    data=key,
-                )
+        type = self.reference.get("type")
+        if type == "article-journal":
+            fields = JOURNAL_FIELDS
+        elif type == "book":
+            fields = BOOK_FIELDS
+        else:
+            fields = JOURNAL_FIELDS + BOOK_FIELDS
+        for key in fields:
+            tree.root.add_leaf(
+                f"{self.markup(key)}{key}:[/] {self.reference.get(key) or ""}",
+                data=key,
+            )
         for key in DATE_FIELDS:
             try:
                 field = self.reference[key]
@@ -219,7 +222,7 @@ class ReferenceViewer(Screen):
         )
 
     def on_mount(self):
-        self.sub_title = self.reference["id"]
+        self.sub_title = self.reference.get("id", "New")
 
     @on(Tree.NodeSelected)
     def edit_field(self, event):
@@ -603,7 +606,15 @@ Horizontal.buttons {
     height: 3;
 }
 
-#search { border: solid cyan; margin: 0 1; }
+Horizontal.header {
+    height: 3;
+}
+
+#search {
+    width: 80%;
+    border: solid cyan;
+    margin: 0 1;
+}
 """
 
     BINDINGS = [
@@ -627,7 +638,11 @@ Horizontal.buttons {
         yield Header()
         yield Footer()
         yield Vertical(
-            Input(placeholder="Search...", id="search"),
+            Horizontal(
+                Input(placeholder="Search...", id="search"),
+                Button("New", id="new", variant="primary"),
+                classes="header",
+            ),
             DataTable(),
         )
 
@@ -637,23 +652,9 @@ Horizontal.buttons {
         self.load_table()
 
     @on(Input.Changed, "#search")
-    def new_search(self):
-        "Do new search if term is sufficiently long."
-        term = self.query_one(Input).value.strip()
-        # More characters; wait until at least 3.
-        if (length := len(term)) > self.search_term_length:
-            if length >= 3:
-                self.load_table()
-        # Fewer characters.
-        else:
-            self.load_table()
-        self.search_term_length = length
-
-    @work(thread=True, exclusive=True)
-    async def load_table(self):
+    def load_table(self):
         table = self.query_one(DataTable)
         # XXX For some reason, this has no effect when called the first time.
-        self.call_from_thread(setattr, table, "loading", True)
         table.clear()
         table.add_columns("id", "citation", "title")
         table.cursor_type = "row"
@@ -699,7 +700,6 @@ Horizontal.buttons {
                 cursor_row = pos
         if cursor_row is not None:
             table.move_cursor(row=cursor_row)
-        self.call_from_thread(setattr, table, "loading", False)
 
     @on(DataTable.RowSelected)
     def row_selected(self, event):
@@ -713,8 +713,12 @@ Horizontal.buttons {
         if not changed:
             return
         self.library.save(self.refdir / MANUAL_FILENAME)
-        self.query_one(DataTable).loading = True
         self.load_table()
+
+    def on_button_pressed(self, event):
+        if event.button.id == "new":
+            self.current_reference = {}
+            self.push_screen(ReferenceViewer(), self.save)
 
     def action_copy_id(self):
         "Copy the id if the current reference to the clipboard."

@@ -110,7 +110,800 @@ Options:
 
 # API
 
-*Will be added later, after more testing.*
+<a id="reflib"></a>
+
+# reflib
+
+Handle bibliographic data read from BibTeX, RIS and CSL JSON files,
+using CSL JSON as native format.
+
+<a id="reflib.utils"></a>
+
+## BibtexParser Objects
+
+```python
+class BibtexParser(Container)
+```
+
+Parse references from BibTeX format text, converting to CSL JSON.
+The references are added to the current.
+
+<a id="reflib.bibtex_parser.BibtexParser.convert_entry"></a>
+
+#### convert\_entry
+
+```python
+def convert_entry(entry)
+```
+
+Convert a BibTeX entry into a CSL JSON reference.
+
+<a id="reflib.bibtex_parser.BibtexParser.convert_names"></a>
+
+#### convert\_names
+
+```python
+def convert_names(value)
+```
+
+Convert the value into list of CSL JSON names.
+
+<a id="reflib.bibtex_parser.BibtexParser.convert_date"></a>
+
+#### convert\_date
+
+```python
+def convert_date(year, month, day=None)
+```
+
+Convert year, month and day to a CSL JSON date.
+
+<a id="reflib.refedit"></a>
+
+# reflib.refedit
+
+View and edit references in files in a directory.
+
+<a id="reflib.refedit.ReferenceViewer"></a>
+
+## ReferenceViewer Objects
+
+```python
+class ReferenceViewer(Screen)
+```
+
+Display a reference and allow editing of fields.
+
+<a id="reflib.refedit.ReferenceViewer.markup"></a>
+
+#### markup
+
+```python
+def markup(key)
+```
+
+Return the markup to use for a field: denote changed with bold, else dim.
+
+<a id="reflib.refedit.CancelScreen"></a>
+
+## CancelScreen Objects
+
+```python
+class CancelScreen(ModalScreen)
+```
+
+Ask really cancel?
+
+<a id="reflib.refedit.FieldEditor"></a>
+
+## FieldEditor Objects
+
+```python
+class FieldEditor(ModalScreen)
+```
+
+Abstract editor for a field.
+
+<a id="reflib.refedit.StringEditor"></a>
+
+## StringEditor Objects
+
+```python
+class StringEditor(FieldEditor)
+```
+
+Editor for a simple string field.
+
+<a id="reflib.refedit.TextEditor"></a>
+
+## TextEditor Objects
+
+```python
+class TextEditor(FieldEditor)
+```
+
+Editor for a multi-line text.
+
+<a id="reflib.refedit.PersonEditor"></a>
+
+## PersonEditor Objects
+
+```python
+class PersonEditor(FieldEditor)
+```
+
+Editor for all parts of the name of a person.
+
+<a id="reflib.refedit.DateEditor"></a>
+
+## DateEditor Objects
+
+```python
+class DateEditor(FieldEditor)
+```
+
+Editor for date; range of dates not currently implemented.
+
+<a id="reflib.refedit.DateEditor.save"></a>
+
+#### save
+
+```python
+def save()
+```
+
+Save the date field.
+
+<a id="reflib.refedit.DateEditor.delete"></a>
+
+#### delete
+
+```python
+def delete()
+```
+
+Delete the date field.
+
+<a id="reflib.refedit.Browser"></a>
+
+## Browser Objects
+
+```python
+class Browser(App)
+```
+
+App for viewing and editing references in files in a directory.
+
+<a id="reflib.refedit.Browser.save"></a>
+
+#### save
+
+```python
+def save(changed=False)
+```
+
+Save all changes.
+
+<a id="reflib.refedit.Browser.action_copy_id"></a>
+
+#### action\_copy\_id
+
+```python
+def action_copy_id()
+```
+
+Copy the id if the current reference to the clipboard.
+
+<a id="reflib.styling"></a>
+
+# reflib.styling
+
+Reference styling classes.
+
+<a id="reflib.styling.BaseStyling"></a>
+
+## BaseStyling Objects
+
+```python
+class BaseStyling()
+```
+
+Abstract class for styling citations and references.
+This class must be inherited and implemented for a specific reference style.
+
+<a id="reflib.styling.BaseStyling.get_citation"></a>
+
+#### get\_citation
+
+```python
+def get_citation(reference)
+```
+
+Generate tokens building the citation given the reference.
+
+<a id="reflib.styling.BaseStyling.get_citation_text"></a>
+
+#### get\_citation\_text
+
+```python
+def get_citation_text(reference)
+```
+
+Return the text-only citation tokens joined together.
+
+<a id="reflib.styling.BaseStyling.get_record"></a>
+
+#### get\_record
+
+```python
+def get_record(reference)
+```
+
+Generate tokens building the bibliographic record for the given reference.
+
+<a id="reflib.styling.BaseStyling.get_record_text"></a>
+
+#### get\_record\_text
+
+```python
+def get_record_text(reference)
+```
+
+Return the text-only record tokens joined together.
+
+<a id="reflib.styling.BaseStyling.get_authors"></a>
+
+#### get\_authors
+
+```python
+def get_authors(reference)
+```
+
+Get the list of authors from `author`, or `editor` or Anon.
+
+<a id="reflib.styling.BaseStyling.get_family_name"></a>
+
+#### get\_family\_name
+
+```python
+def get_family_name(author)
+```
+
+Return the family name, with non-dropping particle if present.
+
+<a id="reflib.styling.BaseStyling.get_full_name"></a>
+
+#### get\_full\_name
+
+```python
+def get_full_name(author,
+                  family_first=True,
+                  family_first_delimiter=" ",
+                  givens_initial=True,
+                  given_first_full=False)
+```
+
+Return the full name, specified by the flags.
+
+<a id="reflib.styling.BaseStyling.get_isbn"></a>
+
+#### get\_isbn
+
+```python
+def get_isbn(reference)
+```
+
+Return the ISBN, if any.
+
+<a id="reflib.styling.BaseStyling.get_year"></a>
+
+#### get\_year
+
+```python
+def get_year(reference, original=True, bc=True)
+```
+
+Return the year of the publication.
+- If `original` is True, try `original-date` if available, else from `issued`.
+  Otherwise always from `issued`.
+- If `bc` is True, render negative year as `yearBC` and positive year less
+  than 1000 as `yearAD`. Otherwise as an integer with a minus when negative.
+
+<a id="reflib.styling.BaseStyling.get_date"></a>
+
+#### get\_date
+
+```python
+def get_date(reference)
+```
+
+Return the `issued` date of the publication in ISO format.
+
+<a id="reflib.styling.BaseStyling.get_container_title"></a>
+
+#### get\_container\_title
+
+```python
+def get_container_title(reference)
+```
+
+Get `container-title-short` if available, else `container-title`.
+
+<a id="reflib.styling.BaseStyling.sort_references"></a>
+
+#### sort\_references
+
+```python
+def sort_references(references)
+```
+
+Sort the list of references in-place by the citation for each reference.
+A citation suffix is stored for a reference if required.
+
+<a id="reflib.styling.DefaultStyling"></a>
+
+## DefaultStyling Objects
+
+```python
+class DefaultStyling(BaseStyling)
+```
+
+Default reference styling; approximates the CSE Name-Year specification.
+See https://www.csemanual.org/Tools/CSE-Citation-Quick-Guide.html
+and https://writing.wisc.edu/handbook/citation/doccse/nameyear/
+
+<a id="reflib.styling.DefaultStyling.get_citation"></a>
+
+#### get\_citation
+
+```python
+def get_citation(reference)
+```
+
+Generate tokens building the citation given the reference.
+
+<a id="reflib.styling.DefaultStyling.get_record"></a>
+
+#### get\_record
+
+```python
+def get_record(reference)
+```
+
+Generate tokens building the bibliographic record for the given reference.
+
+<a id="reflib.styling.DefaultStyling.get_reference_book"></a>
+
+#### get\_reference\_book
+
+```python
+def get_reference_book(reference)
+```
+
+Generate tokens for the rest of the reference for a book.
+
+<a id="reflib.styling.DefaultStyling.get_reference_article_journal"></a>
+
+#### get\_reference\_article\_journal
+
+```python
+def get_reference_article_journal(reference)
+```
+
+Generate tokens for the rest of the reference for an article-journal.
+
+<a id="reflib.styling.DefaultStyling.sort_references"></a>
+
+#### sort\_references
+
+```python
+def sort_references(references)
+```
+
+Sort the list of references in-place by the citation (case insensitive)
+for each reference.
+A citation suffix is stored for the reference if required.
+
+<a id="reflib.container"></a>
+
+# reflib.container
+
+Base class for container of references.
+
+<a id="reflib.container.Container"></a>
+
+## Container Objects
+
+```python
+class Container()
+```
+
+Container of references. The reference id's are converted to lowercase.
+
+<a id="reflib.container.Container.__getitem__"></a>
+
+#### \_\_getitem\_\_
+
+```python
+def __getitem__(id)
+```
+
+Return the reference with the given id.
+
+<a id="reflib.container.Container.__contains__"></a>
+
+#### \_\_contains\_\_
+
+```python
+def __contains__(id)
+```
+
+Is the given id among the references?
+
+<a id="reflib.container.Container.__len__"></a>
+
+#### \_\_len\_\_
+
+```python
+def __len__()
+```
+
+Return the number of references.
+
+<a id="reflib.container.Container.__iter__"></a>
+
+#### \_\_iter\_\_
+
+```python
+def __iter__()
+```
+
+Return an iterator over the references, in no particular order.
+
+<a id="reflib.container.Container.get"></a>
+
+#### get
+
+```python
+def get(id, default=None)
+```
+
+Return the reference with the given id, or the default.
+
+<a id="reflib.container.Container.add"></a>
+
+#### add
+
+```python
+def add(reference)
+```
+
+Add the reference, which must be in CSL JSON format.
+
+<a id="reflib.container.Container.references"></a>
+
+#### references
+
+```python
+def references()
+```
+
+Return a list of the all references, sorted by `styling` (if defined).
+
+<a id="reflib.container.Container.items"></a>
+
+#### items
+
+```python
+def items()
+```
+
+Return sequence of tuples (id, reference) for all references.
+
+<a id="reflib.container.Container.as_dict"></a>
+
+#### as\_dict
+
+```python
+def as_dict()
+```
+
+Return a deep copy of the references dictionary (key: id, value:reference).
+
+<a id="reflib.container.Container.write"></a>
+
+#### write
+
+```python
+def write(filepath, indent=None)
+```
+
+Write the current references to a CSL JSON format file.
+
+<a id="reflib.container.Container.validate"></a>
+
+#### validate
+
+```python
+def validate()
+```
+
+Validate the current references against in CSL JSON schema.
+Raises ValueError if any problem.
+
+<a id="reflib.container.Container.validate_reference"></a>
+
+#### validate\_reference
+
+```python
+def validate_reference(reference)
+```
+
+Validate the reference against the CSL JSON schema.
+Raises ValueError if any problem.
+
+<a id="reflib.container.Container.patch"></a>
+
+#### patch
+
+```python
+def patch(patches)
+```
+
+Patch the references by applying the given patches in JSON Patch format.
+`patches` is a dictionary with the `id` of a reference as key,
+and the JSON Patch to apply to the reference as a value.
+It is allowed to change the `id` of a reference, as long
+as the new `id` does not conflict with another.
+
+<a id="reflib.container.Container.set_used"></a>
+
+#### set\_used
+
+```python
+def set_used(id_or_reference)
+```
+
+Flag the reference as used.
+
+<a id="reflib.container.Container.is_used"></a>
+
+#### is\_used
+
+```python
+def is_used(reference_or_id)
+```
+
+Has the reference been flagged as used?
+
+<a id="reflib.container.Container.reset_used"></a>
+
+#### reset\_used
+
+```python
+def reset_used()
+```
+
+Clear the memory of which references have been used.
+
+<a id="reflib.container.Container.used_count"></a>
+
+#### used\_count
+
+```python
+@property
+def used_count()
+```
+
+Number of used references.
+
+<a id="reflib.container.Container.used_ids"></a>
+
+#### used\_ids
+
+```python
+def used_ids()
+```
+
+Return the set of used reference ids.
+
+<a id="reflib.container.Container.used_references"></a>
+
+#### used\_references
+
+```python
+def used_references()
+```
+
+Return a list of the used references, sorted by `styling` (if defined).
+
+<a id="reflib.container.Container.set_id"></a>
+
+#### set\_id
+
+```python
+def set_id(reference)
+```
+
+Generate and set an identifier for the reference.
+It will be unique within this container.
+
+<a id="reflib.reftool"></a>
+
+# reflib.reftool
+
+Command-line tool to handle references files.
+
+<a id="reflib.library"></a>
+
+# reflib.library
+
+Library to read, access and write references from BibTeX, RIS and CSL JSON file(s)
+and optionally apply patches to the references.
+
+<a id="reflib.library.Library"></a>
+
+## Library Objects
+
+```python
+class Library(Container)
+```
+
+Library to read, access and write references from file(s)
+and optionally apply patches to the references.
+
+<a id="reflib.library.Library.read_directory"></a>
+
+#### read\_directory
+
+```python
+def read_directory(dirpath, patches=True)
+```
+
+Read the references files in the given directory.
+The format of each file is determined by its extension:
+- `.bib`, `.bibtex`: BibTeX
+- `.ris`: RIS
+- `.csl`, `.csljson`, `.json`: CSL JSON
+For each file, also reads and applies the corresponding patches
+file having the extension `.patches`, if it exists.
+
+<a id="reflib.library.Library.read_file"></a>
+
+#### read\_file
+
+```python
+def read_file(filepath, format=None, patches=False)
+```
+
+Read the references file, adding to the current references.
+- The `format` is determined from the filepath extension, unless
+  it is explicitly given. The current formats are: 'bibtex', 'ris', 'csl'.
+- If `patches` is True, then load a patches file corresponding to the name
+  of the references file (extension `.patches`). If a string, read that file.
+  The file must be a JSON file containing an object having the `id`
+  of each reference as key, and the JSON Patch to apply to it as value.
+  The patches are applied before the references are added to those
+  currently read, allowing the `id` of a reference to be changed.
+
+<a id="reflib.library.Library.read_text"></a>
+
+#### read\_text
+
+```python
+def read_text(text, format, source=None, patches=None)
+```
+
+Read the bibliography text, adding to the current references.
+The currently allowed formats are (character case is not significant):
+- `bib`, `bibtex`: BibTeX
+- `ris`: RIS
+- `csl`, `.csljson`, `json`: CSL JSON
+
+<a id="reflib.library.Library.get_source"></a>
+
+#### get\_source
+
+```python
+def get_source(id_or_reference)
+```
+
+Return the source file for the given reference or its id. None if none.
+
+<a id="reflib.library.Library.get_sources"></a>
+
+#### get\_sources
+
+```python
+def get_sources()
+```
+
+Get the mapping of source files to set of reference identifiers.
+
+<a id="reflib.library.Library.save"></a>
+
+#### save
+
+```python
+def save(manualpath)
+```
+
+Save the changes into patches files. The previous patches files
+are all updated, or deleted if nothing to store.
+
+If there are entries that have been added manually, then store them
+in the `manualpath` file. If there already is a `manualpath` file,
+then add to it.
+
+<a id="reflib.csl_parser"></a>
+
+# reflib.csl\_parser
+
+Parse references from CSL JSON text.
+
+<a id="reflib.csl_parser.CslParser"></a>
+
+## CslParser Objects
+
+```python
+class CslParser(Container)
+```
+
+Parse references from CSL JSON text.
+CSL JSON is the native format for this package, so not much do to...
+The references are added to the current.
+
+<a id="reflib.csl_json_schema"></a>
+
+# reflib.csl\_json\_schema
+
+Schema for CSL JSON. Converted into Python from JSON.
+
+From https://github.com/citation-style-language/schema#csl-json-schema
+
+<a id="reflib.refview"></a>
+
+# reflib.refview
+
+View references in files in a directory.
+
+<a id="reflib.ris_parser"></a>
+
+# reflib.ris\_parser
+
+Parse references from RIS format text, converting to CSL JSON.
+
+<a id="reflib.ris_parser.RisParser"></a>
+
+## RisParser Objects
+
+```python
+class RisParser(Container)
+```
+
+Parse references from RIS format text, converting to CSL JSON.
+The references are added to the current.
+
+<a id="reflib.ris_parser.RisParser.convert_names"></a>
+
+#### convert\_names
+
+```python
+def convert_names(values)
+```
+
+Convert the values into a list of CSL JSON names.
+
+<a id="reflib.ris_parser.RisParser.convert_date"></a>
+
+#### convert\_date
+
+```python
+def convert_date(value)
+```
+
+Convert the value to a CSL JSON date.
+
 
 # Software
 
