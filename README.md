@@ -108,6 +108,39 @@ Options:
   -V, --validate  Validate CSL JSON data.
 ```
 
+## `reftool`
+
+`reftool [OPTIONS] PATH` reads a single BibTeX, RIS or CSL JSON file, or
+collects references from files in a directory. It reports how many
+references it read from each source. Matching `.patches` files are applied
+by default.
+
+Validate a single file against the CSL JSON schema and check for missing
+fields:
+
+```sh
+reftool --validate --check references.bib
+```
+
+To combine the files in a directory and export the references as CSL JSON:
+
+```sh
+reftool --outputpath combined.json references_dirpath
+```
+
+Keep the output file outside the input directory so a subsequent run does
+not read it back as another source. If `reftool` is not installed as a
+command, use `uvx --from reflib reftool` followed by the same arguments.
+
+| Option | Description |
+| --- | --- |
+| `-V`, `--validate` | Validate each reference against the CSL JSON schema. |
+| `-C`, `--check` | Report references missing an ID, title or author. |
+| `--no-patches` | Read source references without applying their `.patches` files. |
+| `-o`, `--outputpath PATH` | Write the references to a CSL JSON file. |
+| `--version` | Show the version. |
+| `-h`, `--help` | Show command help. |
+
 # API
 
 <a id="reflib"></a>
