@@ -11,7 +11,6 @@ from .refedit import Browser
 @click.command
 @click.help_option("--help", "-h")
 @click.version_option(version=utils.get_version())
-@click.option("-V", "--validate", is_flag=True, help="Validate CSL JSON data.")
 @click.argument(
     "dirpath",
     type=click.Path(
@@ -23,8 +22,9 @@ from .refedit import Browser
     ),
     help=f"Directory containing references files (BibTeX, RIS, CSL JSON).",
 )
-def cli(dirpath, validate):
-    app = Browser(dirpath, validate, write_access=False)
+def cli(dirpath):
+    "CLI to view references in files in a directory."
+    app = Browser(dirpath, write_access=False)
     app.run()
 
 

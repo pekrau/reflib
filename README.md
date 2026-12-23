@@ -66,6 +66,11 @@ Here is a brief description of the `reflib` system design:
   command-line script that is the same as `refedit` except that the
   edit features have been disabled.
 
+- The `reftool` command-line script allows verifying that the reference
+  files can be read, that the information validates against the
+  CSL JSON Schema (with ot without patches), and to write out
+  the data to a CSL JSON format file.
+
 # License
 
 [MIT](https://raw.githubusercontent.com/pekrau/referencesreader/refs/heads/main/LICENSE)
@@ -88,6 +93,57 @@ pip install reflib
 refedit references_dirpath
 ```
 
+## refedit
+
+```
+Usage: refedit [OPTIONS] DIRPATH
+
+  CLI to view and edit references in files in a directory.
+
+Positional arguments:
+  DIRPATH  Directory containing references files (BibTeX, RIS, CSL JSON).
+
+Options:
+  -h, --help  Show this message and exit.
+  --version   Show the version and exit.
+```
+
+## refview
+
+```
+Usage: refview [OPTIONS] DIRPATH
+
+  CLI to view references in files in a directory.
+
+Positional arguments:
+  DIRPATH  Directory containing references files (BibTeX, RIS, CSL JSON).
+
+Options:
+  -h, --help  Show this message and exit.
+  --version   Show the version and exit.
+```
+
+## reftool
+
+```
+Usage: reftool [OPTIONS] PATH
+
+  Command-line tool to handle references files.
+
+Positional arguments:
+  PATH  Single references file (BibTeX, RIS, CSL JSON), or directory
+        containing references files.
+
+Options:
+  -h, --help             Show this message and exit.
+  --version              Show the version and exit.
+  -V, --validate         Validate against the CSL JSON schema.
+  -C, --check            Check that the fields id, title, author/editor and
+                         issued have values.
+  --no-patches           Do not apply patches files to the data.
+  -o, --outputpath PATH  Write out the references to a CSL JSON file.
+```
+
 # Software
 
 This code has been lovingly hand-crafted. No AI tools were used in its development.
@@ -103,6 +159,15 @@ Written in Python https://www.python.org/ using:
 - Textual https://textual.textualize.io/
 - Click https://click.palletsprojects.com/
 - pyperclip https://github.com/asweigart/pyperclip
+
+# Changes
+
+## Version 0.7.0
+
+- Added documentation on `reftool`.
+- Removed option `--validate` from `refedit` and `refview`;
+  it is available in `reftool`.
+- Corrected layout of input screens.
 
 # API
 
@@ -127,6 +192,16 @@ Various utilities.
 #### SAFE\_CHARACTERS
 
 Blank is not safe.
+
+<a id="reflib.utils.get_version"></a>
+
+#### get\_version
+
+```python
+def get_version()
+```
+
+Get the version for this package.
 
 <a id="reflib.utils.safe"></a>
 
@@ -231,6 +306,16 @@ def markup(key)
 
 Return the markup to use for a field: denote changed with bold, else dim.
 
+<a id="reflib.refedit.ReferenceViewer.action_clipboard"></a>
+
+#### action\_clipboard
+
+```python
+def action_clipboard()
+```
+
+Copy the value of the current field to the clipboard.
+
 <a id="reflib.refedit.CancelScreen"></a>
 
 ## CancelScreen Objects
@@ -331,12 +416,12 @@ class Browser(App)
 
 App for viewing and editing references in files in a directory.
 
-<a id="reflib.refedit.Browser.action_copy_id"></a>
+<a id="reflib.refedit.Browser.action_clipboard"></a>
 
-#### action\_copy\_id
+#### action\_clipboard
 
 ```python
-def action_copy_id()
+def action_clipboard()
 ```
 
 Copy the id if the current reference to the clipboard.
@@ -350,6 +435,31 @@ def save(changed=False)
 ```
 
 Save all changes.
+
+<a id="reflib.refedit.cli"></a>
+
+#### cli
+
+```python
+@click.command
+@click.help_option("--help", "-h")
+@click.version_option(version=utils.get_version())
+@click.argument(
+    "dirpath",
+    type=click.Path(
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+        writable=True,
+        resolve_path=True,
+        path_type=pathlib.Path,
+    ),
+    help=f"Directory containing references files (BibTeX, RIS, CSL JSON).",
+)
+def cli(dirpath)
+```
+
+CLI to view and edit references in files in a directory.
 
 <a id="reflib.styling"></a>
 
@@ -558,8 +668,7 @@ def sort_references(references)
 ```
 
 Sort the list of references in-place by the citation (case insensitive)
-for each reference.
-A citation suffix is stored for the reference if required.
+for each reference. A citation suffix is stored for the reference if required.
 
 <a id="reflib.container"></a>
 
@@ -795,6 +904,45 @@ It will be unique within this container.
 
 Command-line tool to handle references files.
 
+<a id="reflib.reftool.cli"></a>
+
+#### cli
+
+```python
+@click.command
+@click.help_option("-h", "--help")
+@click.version_option(version=utils.get_version())
+@click.option("-V",
+              "--validate",
+              is_flag=True,
+              help="Validate against the CSL JSON schema.")
+@click.option(
+    "-C",
+    "--check",
+    is_flag=True,
+    help=
+    "Check that the fields id, title, author/editor and issued have values.",
+)
+@click.option("--no-patches",
+              is_flag=True,
+              help="Do not apply patches files to the data.")
+@click.option(
+    "-o",
+    "--outputpath",
+    type=click.Path(resolve_path=True, path_type=pathlib.Path),
+    help="Write out the references to a CSL JSON file.",
+)
+@click.argument(
+    "path",
+    type=click.Path(exists=True, resolve_path=True, path_type=pathlib.Path),
+    help=
+    f"Single references file (BibTeX, RIS, CSL JSON), or directory containing references files.",
+)
+def cli(path, validate=False, check=False, no_patches=False, outputpath=None)
+```
+
+Command-line tool to handle references files.
+
 <a id="reflib.library"></a>
 
 # reflib.library
@@ -928,6 +1076,30 @@ From https://github.com/citation-style-language/schema#csl-json-schema
 
 CLI to view references in files in a directory.
 
+<a id="reflib.refview.cli"></a>
+
+#### cli
+
+```python
+@click.command
+@click.help_option("--help", "-h")
+@click.version_option(version=utils.get_version())
+@click.argument(
+    "dirpath",
+    type=click.Path(
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+        resolve_path=True,
+        path_type=pathlib.Path,
+    ),
+    help=f"Directory containing references files (BibTeX, RIS, CSL JSON).",
+)
+def cli(dirpath)
+```
+
+CLI to view references in files in a directory.
+
 <a id="reflib.ris_parser"></a>
 
 # reflib.ris\_parser
@@ -964,5 +1136,4 @@ def convert_date(value)
 ```
 
 Convert the value to a CSL JSON date.
-
 

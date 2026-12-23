@@ -704,12 +704,11 @@ Input {
         ("q", "quit", "Quit"),
     ]
 
-    def __init__(self, refdir, validate, write_access=True):
+    def __init__(self, refdir, write_access=True):
         super().__init__()
         assert isinstance(refdir, pathlib.Path)
         self.refdir = refdir
         self.write_access = write_access
-        self.validate = validate
         self.library = Library(DefaultStyling())
         self.library.read_directory(self.refdir)
         self.current_reference = None
@@ -826,7 +825,6 @@ Input {
 @click.command
 @click.help_option("--help", "-h")
 @click.version_option(version=utils.get_version())
-@click.option("-V", "--validate", is_flag=True, help="Validate CSL JSON data.")
 @click.argument(
     "dirpath",
     type=click.Path(
@@ -839,8 +837,9 @@ Input {
     ),
     help=f"Directory containing references files (BibTeX, RIS, CSL JSON).",
 )
-def cli(dirpath, validate):
-    app = Browser(dirpath, validate, write_access=True)
+def cli(dirpath):
+    "CLI to view and edit references in files in a directory."
+    app = Browser(dirpath, write_access=True)
     app.run()
 
 

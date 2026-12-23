@@ -36,6 +36,7 @@ from .styling import DefaultStyling
     help=f"Single references file (BibTeX, RIS, CSL JSON), or directory containing references files.",
 )
 def cli(path, validate=False, check=False, no_patches=False, outputpath=None):
+    "Command-line tool to handle references files."
     total_timer = utils.Timer()
     library = Library()
     styling = DefaultStyling()
