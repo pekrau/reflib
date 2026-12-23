@@ -5,14 +5,13 @@ import pathlib
 import click
 
 from . import utils
-from . import __version__
 from .library import Library
 from .styling import DefaultStyling
 
 
 @click.command
 @click.help_option("-h", "--help")
-@click.version_option(version=__version__)
+@click.version_option(version=utils.get_version())
 @click.option(
     "-V", "--validate", is_flag=True, help="Validate against the CSL JSON schema."
 )

@@ -11,7 +11,7 @@ import click
 import jsonpointer
 import pyperclip
 
-from textual import on, work
+from textual import on
 from textual.app import App
 from textual.screen import Screen, ModalScreen
 from textual.reactive import reactive
@@ -31,7 +31,6 @@ from textual.widgets import (
     Select,
 )
 
-from . import __version__
 from . import utils
 from .library import Library
 from .styling import DefaultStyling
@@ -99,13 +98,14 @@ GENERAL_FIELDS = ["language", "keyword", "abstract", "note", "medium",]
 class ReferenceViewer(Screen):
     "Display a reference and allow editing of fields."
 
-    CSS = "#remarks_header { align: left middle; height: 1; }"
+    CSS = """
+MarkdownViewer { border: solid green; }
+
+#remarks_header { align: left middle; height: 1; }
+    """
 
     BINDINGS = [
-        ("s", "save", "Save"),
-        ("c", "cancel", "Cancel"),
-        ("t", "toc", "Remarks TOC"),
-        ("q", "quit", "Quit"),
+        ("c", "clipboard", "Clipboard"),
     ]
 
     recompose_flag = reactive(0, recompose=True)
@@ -114,6 +114,7 @@ class ReferenceViewer(Screen):
         super().__init__()
         self.reference = self.app.current_reference
         self.original_reference = copy.deepcopy(self.reference)
+        self.current_node_key = None
 
     def compose(self):
         buttons = []
@@ -144,10 +145,7 @@ class ReferenceViewer(Screen):
         yield Header()
         yield Footer()
         yield Horizontal(*buttons, classes="row")
-        if "id" not in self.reference:
-            tree = Tree("New")
-        else:
-            tree = Tree(f'{self.reference["id"]} ({self.reference["type"]})')
+        tree = Tree(f'{self.reference["id"]} ({self.reference["type"]})')
         tree.root.expand()
         tree.root.add_leaf(
             f"{self.markup('title')}title:[/] {self.reference.get('title', '')}",
@@ -211,6 +209,11 @@ class ReferenceViewer(Screen):
                     compact=True,
                     disabled=not self.app.write_access,
                 ),
+                Button(
+                    "TOC",
+                    id="toc",
+                    compact=True,
+                ),
                 classes="row",
                 id="remarks_header",
             ),
@@ -226,10 +229,10 @@ class ReferenceViewer(Screen):
         )
 
     def on_mount(self):
-        self.sub_title = self.reference.get("id", "New")
+        self.sub_title = self.reference.get("id", "")
+        self.app.set_focus(self.query_one(Tree))
 
-    @on(Tree.NodeSelected)
-    def edit_field(self, event):
+    def on_tree_node_selected(self, event):
         if not self.app.write_access:
             return
         if key := event.node.data:
@@ -243,6 +246,9 @@ class ReferenceViewer(Screen):
                 editor = StringEditor
             self.app.push_screen(editor(self.reference, key), self.check_changed)
 
+    def on_tree_node_highlighted(self, event):
+        self.current_node_key = event.node.data
+
     def check_changed(self, yes):
         if yes:
             self.recompose_flag += 1
@@ -250,20 +256,22 @@ class ReferenceViewer(Screen):
     def on_button_pressed(self, event):
         if event.button.id == "save":
             event.stop()
-            self.action_save()
+            self.save()
         elif event.button.id == "cancel":
             event.stop()
-            self.action_cancel()
+            self.cancel()
         elif event.button.id == "remarks":
             self.app.push_screen(
                 TextEditor(self.reference, REMARKS_FIELD), self.check_changed
             )
+        elif event.button.id == "toc":
+            self.markdown.show_table_of_contents = not self.markdown.show_table_of_contents
 
-    def action_save(self):
+    def save(self):
         if self.reference.get("id"):
             self.dismiss(True)
 
-    def action_cancel(self, yes=None):
+    def cancel(self, yes=None):
         if self.original_reference == self.reference:  # No change to data; just exit.
             self.dismiss(False)
             return
@@ -276,12 +284,33 @@ class ReferenceViewer(Screen):
         else:  # Cancel has been declined; just stay in this screen.
             pass
 
-    def action_toc(self):
-        self.markdown.show_table_of_contents = not self.markdown.show_table_of_contents
-
-    def action_quit(self):
-        if self.original_reference == self.reference:
-            self.app.action_quit()
+    def action_clipboard(self):
+        "Copy the value of the current field to the clipboard."
+        if not self.current_node_key:
+            return
+        try:
+            value = jsonpointer.resolve_pointer(self.reference, f"/{self.current_node_key}")
+        except jsonpointer.JsonPointerException:
+            return
+        if any([self.current_node_key.startswith(person) for person in PERSON_KEYS]):
+            parts = []
+            for pf in ["given", "non-dropping-particle", "family", "suffix"]:
+                try:
+                    parts.append(value[pf])
+                except KeyError:
+                    pass
+                result = " ".join(parts)
+        elif self.current_node_key in DATE_FIELDS:
+            parts = []
+            for slot in [0, 1, 2]:
+                try:
+                    parts.append(value["date-parts"][0][slot])
+                except (KeyError, IndexError):
+                    pass
+            result = "-".join(parts)
+        else:
+            result = value
+        pyperclip.copy(result)
 
 
 class CancelScreen(ModalScreen):
@@ -298,7 +327,7 @@ class CancelScreen(ModalScreen):
                 Button("No, stay here", id="no", variant="primary"),
                 classes="row",
             ),
-            classes="form",
+            classes="modal",
         )
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -345,6 +374,12 @@ class FieldEditor(ModalScreen):
 class StringEditor(FieldEditor):
     "Editor for a simple string field."
 
+    CSS = """
+Vertical.modal { height: 12; }
+
+Input {margin: 0 4; }
+"""
+
     def compose(self):
         try:
             self.value = jsonpointer.resolve_pointer(self.reference, f"/{self.key}")
@@ -358,7 +393,7 @@ class StringEditor(FieldEditor):
                 Button("Cancel", id="cancel"),
                 classes="row",
             ),
-            classes="form",
+            classes="modal",
         )
 
     def save(self):
@@ -373,7 +408,7 @@ class StringEditor(FieldEditor):
 class TextEditor(FieldEditor):
     "Editor for a multi-line text."
 
-    CSS = "Vertical.form { width: 80%; height: auto; }"
+    CSS = "Vertical.modal { height: 90h; } TextArea { margin: 0; padding: 0;}"
 
     def compose(self):
         try:
@@ -384,7 +419,6 @@ class TextEditor(FieldEditor):
             Container(Label(self.key), classes="header"),
             TextArea(
                 text=self.value,
-                classes="twocols",
                 language="markdown" if self.key == REMARKS_FIELD else None,
             ),
             Horizontal(
@@ -392,7 +426,7 @@ class TextEditor(FieldEditor):
                 Button("Cancel", id="cancel"),
                 classes="row",
             ),
-            classes="form",
+            classes="modal",
         )
 
     def save(self):
@@ -407,7 +441,7 @@ class TextEditor(FieldEditor):
 class PersonEditor(FieldEditor):
     "Editor for all parts of the name of a person."
 
-    CSS = "Vertical.form { width: 120; height: 36; }"
+    CSS = "Vertical.modal { height: 38; }"
 
     def compose(self):
         try:
@@ -442,7 +476,7 @@ class PersonEditor(FieldEditor):
             Container(Label(title), classes="header"),
             Grid(*cells, classes="form"),
             Horizontal(*buttons, classes="row"),
-            classes="form",
+            classes="modal",
         )
 
     def save(self):
@@ -485,7 +519,7 @@ class PersonEditor(FieldEditor):
 class DateEditor(FieldEditor):
     "Editor for date; range of dates not currently implemented."
 
-    CSS = "Vertical.form { width: 80; height: 19; }"
+    CSS = "Vertical.modal { height: 19; }"
 
     def compose(self):
         try:
@@ -528,7 +562,7 @@ class DateEditor(FieldEditor):
                 classes="form",
             ),
             Horizontal(*buttons, classes="row"),
-            classes="form",
+            classes="modal",
         )
 
     def save(self):
@@ -562,42 +596,28 @@ class DateEditor(FieldEditor):
 class NewReference(ModalScreen):
     "Get required data for a new reference."
 
-    CSS = """
-#new_form {
-    align: center middle;
-    grid-size: 2;
-    grid-columns: 18 1fr;
-    grid-rows: auto;
-}
-
-#new_vertical {
-    height: 24;
-    width: 80%;
-    border: thick grey 80%;
-    background: $surface;
-}
-"""
+    CSS = "Vertical.modal { height: 23; }"
 
     def compose(self):
         yield Vertical(
             Container(Label("[bold]New reference[/b]"), classes="header"),
             Grid(
-                Label("Type"),
+                Container(Label("Type", classes="field"), classes="row"),
                 Select([(type, type) for type in TYPES], id="type"),
-                Label("Title"),
+                Container(Label("Title"), classes="row"),
                 Input(id="title"),
-                Label("Author family"),
+                Container(Label("Author family"), classes="row"),
                 Input(id="author_family"),
-                Label("Issued year"),
+                Container(Label("Issued year"), classes="row"),
                 Input(id="issued_year"),
-                id="new_form",
+                classes="form",
             ),
             Horizontal(
                 Button("Create", id="create", variant="primary"),
                 Button("Cancel", id="cancel"),
                 classes="row",
             ),
-            id="new_vertical",
+            classes="modal",
         )
 
     def on_button_pressed(self, event):
@@ -631,13 +651,9 @@ Button { margin: 0 4; }
 
 DataTable {margin: 0 0 3 0; }
 
-TextArea { height: 36; }
-
-MarkdownViewer { border: solid green; }
-
-Vertical.form {
-    width: 80;
-    height: auto;
+Vertical.modal {
+    align: center middle;
+    width: 90%;
     border: thick grey 80%;
     background: $surface;
 }
@@ -648,13 +664,13 @@ Container.header {
     height: 3;
 }
 
-Container.row {
-    align: right middle;
-}
-
 Container.link {
     width: auto;
     padding: 1 2;
+}
+
+Container.row {
+    align: right middle;
 }
 
 Horizontal.header {
@@ -667,15 +683,24 @@ Horizontal.row {
     height: 3;
 }
 
+Grid.form {
+    grid-size: 2;
+    grid-columns: auto 1fr;
+}
+
+Input {
+    border: solid green;
+}
+
 #search {
     width: 80%;
-    border: solid cyan;
+    border: solid green;
     margin: 0 1;
 }
 """
 
     BINDINGS = [
-        ("i", "copy_id", "Copy id"),
+        ("c", "clipboard", "To clipboard"),
         ("q", "quit", "Quit"),
     ]
 
@@ -769,9 +794,10 @@ Horizontal.row {
             self.current_reference = {}
             self.push_screen(NewReference(), self.create)
 
-    def action_copy_id(self):
+    def action_clipboard(self):
         "Copy the id if the current reference to the clipboard."
         table = self.query_one(DataTable)
+        utils.log("original clipboard")
         pyperclip.copy(self.row_reference_id[table.cursor_row])
 
     def action_quit(self):
@@ -799,7 +825,7 @@ Horizontal.row {
 
 @click.command
 @click.help_option("--help", "-h")
-@click.version_option(version=__version__)
+@click.version_option(version=utils.get_version())
 @click.option("-V", "--validate", is_flag=True, help="Validate CSL JSON data.")
 @click.argument(
     "dirpath",

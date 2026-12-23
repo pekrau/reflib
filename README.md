@@ -13,7 +13,7 @@ This implementation was guided by
 
 The main reason for this package was the need to handle bibliographic
 references in the [mdcompile](https://pypi.org/project/mdcompile/)
-package. This use case encompasses the following points:
+package. This use case entails the following points:
 
 - The primary bibliographic database is handled in some external
   system such as PaperPile, Zotero, EndNote or similar.

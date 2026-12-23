@@ -1,11 +1,17 @@
 "Various utilities."
 
+import importlib.metadata
 import json
 import string
 import time
 import unicodedata
 
 SAFE_CHARACTERS = set(string.ascii_letters + string.digits + "-_")  # Blank is not safe.
+
+
+def get_version():
+    "Get the version for this package."
+    return importlib.metadata.version("reflib")
 
 
 def safe(s, casefold=True):

@@ -4,13 +4,13 @@ import pathlib
 
 import click
 
-from . import __version__
+from . import utils
 from .refedit import Browser
 
 
 @click.command
 @click.help_option("--help", "-h")
-@click.version_option(version=__version__)
+@click.version_option(version=utils.get_version())
 @click.option("-V", "--validate", is_flag=True, help="Validate CSL JSON data.")
 @click.argument(
     "dirpath",
